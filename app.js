@@ -82,6 +82,7 @@ let currentTeam = urlParams.get('team') || localStorage.getItem('gvnrw_team') ||
 let currentModalTab = 'teams';
 let currentModalDayKey = null;
 let currentModalTeamName = null;
+let currentModalViewMode = 'solo';
 let allTableExpanded = false;
 
 function getShortTeamName(name) {
@@ -647,11 +648,114 @@ function selectModalTeam(teamName) {
     renderModalPlayers(d, currentModalTeamName);
 }
 
+function setModalViewMode(mode) {
+    currentModalViewMode = mode;
+    const groupData = GVNRW_DATA[currentYear]?.[currentTeam];
+    const d = groupData?.matchdays_details?.[currentModalDayKey];
+    if (!d) return;
+
+    renderModalPlayers(d, currentModalTeamName);
+}
+
+function renderScorecardTables(pars, scores) {
+    const tableWrap = el('div', 'text-[10px] overflow-x-auto');
+
+    function formatHole(score, par) {
+        const td = el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-mono text-center');
+        if (score == null || par == null) {
+            td.textContent = '-';
+            return td;
+        }
+        const diff = score - par;
+        let badgeCls = 'text-slate-800 dark:text-slate-200 font-medium';
+        if (diff <= -2) badgeCls = 'bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-extrabold px-1 rounded';
+        else if (diff === -1) badgeCls = 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold px-1 rounded';
+        else if (diff === 0) badgeCls = 'text-slate-700 dark:text-slate-300';
+        else if (diff === 1) badgeCls = 'text-slate-900 dark:text-slate-100 font-semibold';
+        else badgeCls = 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold px-1 rounded';
+        td.appendChild(el('span', badgeCls, String(score)));
+        return td;
+    }
+
+    // Front 9 Tabelle
+    const tableF = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700');
+    const theadF = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
+    const trHeaderF = el('tr');
+    trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
+    for (let i = 0; i < 9; i++) {
+        trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i + 1)));
+    }
+    trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'OUT'));
+    theadF.appendChild(trHeaderF);
+    tableF.appendChild(theadF);
+
+    const tbodyF = el('tbody');
+    const trParF = el('tr', 'text-slate-500');
+    trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
+    for (let i = 0; i < 9; i++) {
+        trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(pars[i] != null ? pars[i] : '-')));
+    }
+    trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(pars[9] != null ? pars[9] : '-')));
+    tbodyF.appendChild(trParF);
+
+    const trScoreF = el('tr');
+    trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
+    for (let i = 0; i < 9; i++) {
+        trScoreF.appendChild(formatHole(scores[i], pars[i]));
+    }
+    trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(scores[9] != null ? scores[9] : '-')));
+    tbodyF.appendChild(trScoreF);
+    tableF.appendChild(tbodyF);
+    tableWrap.appendChild(tableF);
+
+    // Back 9 Tabelle
+    const tableB = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700 mt-1');
+    const theadB = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
+    const trHeaderB = el('tr');
+    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
+    for (let i = 10; i < 19; i++) {
+        trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i)));
+    }
+    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'IN'));
+    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-900 dark:text-blue-200', 'TOT'));
+    theadB.appendChild(trHeaderB);
+    tableB.appendChild(theadB);
+
+    const tbodyB = el('tbody');
+    const trParB = el('tr', 'text-slate-500');
+    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
+    for (let i = 10; i < 19; i++) {
+        trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(pars[i] != null ? pars[i] : '-')));
+    }
+    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(pars[19] != null ? pars[19] : '-')));
+    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-100/60 dark:bg-slate-800/60', String(pars[20] != null ? pars[20] : '-')));
+    tbodyB.appendChild(trParB);
+
+    const trScoreB = el('tr');
+    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
+    for (let i = 10; i < 19; i++) {
+        trScoreB.appendChild(formatHole(scores[i], pars[i]));
+    }
+    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(scores[19] != null ? scores[19] : '-')));
+    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 font-mono text-center', String(scores[20] != null ? scores[20] : '-')));
+    tbodyB.appendChild(trScoreB);
+    tableB.appendChild(tbodyB);
+    tableWrap.appendChild(tableB);
+
+    return tableWrap;
+}
+
 function renderModalPlayers(d, teamName) {
+    const isMuelheim = (teamName || '').toLowerCase().includes('mülheim');
     const tabBtnPlayers = document.getElementById('tabBtnPlayers');
     const shortName = getShortTeamName(teamName);
+
     if (tabBtnPlayers) {
-        tabBtnPlayers.textContent = `👤 Einzelspieler (${shortName})`;
+        if (!isMuelheim && currentModalViewMode === 'compare') {
+            tabBtnPlayers.textContent = `⚔️ Mülheim vs. ${shortName}`;
+        } else {
+            tabBtnPlayers.textContent = `👤 Einzelspieler (${shortName})`;
+        }
     }
 
     // Team-Pill-Leiste befüllen
@@ -675,8 +779,44 @@ function renderModalPlayers(d, teamName) {
         });
     }
 
-    // Einzelspieler für das ausgewählte Team ermitteln
+    const toggleBar = document.getElementById('modalCompareToggleBar');
     const playersList = document.getElementById('modalPlayersList');
+    const compareContainer = document.getElementById('modalCompareContainer');
+
+    // Wenn Mülheim ausgewählt ist: Kein Vergleichs-Schalter nötig
+    if (isMuelheim) {
+        if (toggleBar) toggleBar.classList.add('hidden');
+        if (compareContainer) compareContainer.classList.add('hidden');
+        if (playersList) playersList.classList.remove('hidden');
+    } else {
+        // Wenn ein Gegner gewählt ist: Umschalter anzeigen & Buttons stylen
+        if (toggleBar) toggleBar.classList.remove('hidden');
+        const btnSolo = document.getElementById('btnViewSolo');
+        const btnComp = document.getElementById('btnViewCompare');
+        if (btnSolo && btnComp) {
+            const isComp = (currentModalViewMode === 'compare');
+            btnSolo.className = !isComp
+                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
+                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white cursor-pointer';
+            btnComp.className = isComp
+                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
+                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white cursor-pointer';
+        }
+
+        if (currentModalViewMode === 'compare') {
+            if (playersList) playersList.classList.add('hidden');
+            if (compareContainer) {
+                compareContainer.classList.remove('hidden');
+                renderModalComparison(d, teamName);
+            }
+            return;
+        } else {
+            if (compareContainer) compareContainer.classList.add('hidden');
+            if (playersList) playersList.classList.remove('hidden');
+        }
+    }
+
+    // Einzelspieler für das ausgewählte Team (Solo-Modus) rendern
     if (!playersList) return;
     playersList.replaceChildren();
 
@@ -686,7 +826,7 @@ function renderModalPlayers(d, teamName) {
         players = teamRes.players;
     } else if (d.players_by_team && Array.isArray(d.players_by_team[teamName]) && d.players_by_team[teamName].length > 0) {
         players = d.players_by_team[teamName];
-    } else if ((teamName || '').toLowerCase().includes('mülheim') && Array.isArray(d.players) && d.players.length > 0) {
+    } else if (isMuelheim && Array.isArray(d.players) && d.players.length > 0) {
         players = d.players;
     }
 
@@ -754,96 +894,285 @@ function renderModalPlayers(d, teamName) {
             summary.appendChild(el('span', 'text-xs transition-transform group-open:rotate-180', '▾'));
             detailsElem.appendChild(summary);
 
-            const tableWrap = el('div', 'mt-1.5 text-[10px] overflow-x-auto');
-
-            function formatHole(score, par) {
-                const td = el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-mono text-center');
-                if (score == null || par == null) {
-                    td.textContent = '-';
-                    return td;
-                }
-                const diff = score - par;
-                let badgeCls = 'text-slate-800 dark:text-slate-200 font-medium';
-                if (diff <= -2) badgeCls = 'bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-extrabold px-1 rounded';
-                else if (diff === -1) badgeCls = 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold px-1 rounded';
-                else if (diff === 0) badgeCls = 'text-slate-700 dark:text-slate-300';
-                else if (diff === 1) badgeCls = 'text-slate-900 dark:text-slate-100 font-semibold';
-                else badgeCls = 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold px-1 rounded';
-                td.appendChild(el('span', badgeCls, String(score)));
-                return td;
-            }
-
-            // Front 9 Tabelle
-            const tableF = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700');
-            const theadF = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
-            const trHeaderF = el('tr');
-            trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
-            for (let i = 0; i < 9; i++) {
-                trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i + 1)));
-            }
-            trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'OUT'));
-            theadF.appendChild(trHeaderF);
-            tableF.appendChild(theadF);
-
-            const tbodyF = el('tbody');
-            const trParF = el('tr', 'text-slate-500');
-            trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
-            for (let i = 0; i < 9; i++) {
-                trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(p.pars[i] != null ? p.pars[i] : '-')));
-            }
-            trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(p.pars[9] != null ? p.pars[9] : '-')));
-            tbodyF.appendChild(trParF);
-
-            const trScoreF = el('tr');
-            trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
-            for (let i = 0; i < 9; i++) {
-                trScoreF.appendChild(formatHole(p.scores[i], p.pars[i]));
-            }
-            trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(p.scores[9] != null ? p.scores[9] : '-')));
-            tbodyF.appendChild(trScoreF);
-            tableF.appendChild(tbodyF);
-            tableWrap.appendChild(tableF);
-
-            // Back 9 Tabelle
-            const tableB = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700 mt-1');
-            const theadB = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
-            const trHeaderB = el('tr');
-            trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
-            for (let i = 10; i < 19; i++) {
-                trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i)));
-            }
-            trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'IN'));
-            trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-900 dark:text-blue-200', 'TOT'));
-            theadB.appendChild(trHeaderB);
-            tableB.appendChild(theadB);
-
-            const tbodyB = el('tbody');
-            const trParB = el('tr', 'text-slate-500');
-            trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
-            for (let i = 10; i < 19; i++) {
-                trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(p.pars[i] != null ? p.pars[i] : '-')));
-            }
-            trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(p.pars[19] != null ? p.pars[19] : '-')));
-            trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-100/60 dark:bg-slate-800/60', String(p.pars[20] != null ? p.pars[20] : '-')));
-            tbodyB.appendChild(trParB);
-
-            const trScoreB = el('tr');
-            trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
-            for (let i = 10; i < 19; i++) {
-                trScoreB.appendChild(formatHole(p.scores[i], p.pars[i]));
-            }
-            trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(p.scores[19] != null ? p.scores[19] : '-')));
-            trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 font-mono text-center', String(p.scores[20] != null ? p.scores[20] : '-')));
-            tbodyB.appendChild(trScoreB);
-            tableB.appendChild(tbodyB);
-            tableWrap.appendChild(tableB);
-
-            detailsElem.appendChild(tableWrap);
+            detailsElem.appendChild(renderScorecardTables(p.pars, p.scores));
             card.appendChild(detailsElem);
         }
 
         playersList.appendChild(card);
     });
+}
+
+function renderModalComparison(d, oppTeamName) {
+    const container = document.getElementById('modalCompareContainer');
+    if (!container) return;
+    container.replaceChildren();
+
+    // 1. Teams & Spieler ermitteln
+    const muelheimResult = (d.team_results || []).find(r => (r.team_name || '').toLowerCase().includes('mülheim'));
+    const oppResult = (d.team_results || []).find(r => r.team_name === oppTeamName);
+
+    let mulPlayers = [];
+    if (muelheimResult && Array.isArray(muelheimResult.players) && muelheimResult.players.length > 0) {
+        mulPlayers = muelheimResult.players;
+    } else if (d.players && Array.isArray(d.players) && d.players.length > 0) {
+        mulPlayers = d.players;
+    }
+
+    let oppPlayers = [];
+    if (oppResult && Array.isArray(oppResult.players) && oppResult.players.length > 0) {
+        oppPlayers = oppResult.players;
+    } else if (d.players_by_team && Array.isArray(d.players_by_team[oppTeamName])) {
+        oppPlayers = d.players_by_team[oppTeamName];
+    }
+
+    if (mulPlayers.length === 0 || oppPlayers.length === 0) {
+        const emptyBox = el('div', 'p-6 text-center bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 my-2');
+        emptyBox.appendChild(el('div', 'text-2xl mb-1.5', '⛳'));
+        emptyBox.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', 'Kein direkter Vergleich möglich'));
+        emptyBox.appendChild(el('p', 'text-slate-500 dark:text-slate-400', 'Für mindestens eine der Mannschaften liegen an diesem Spieltag keine Einzelspieler-Ergebnisse vor.'));
+        container.appendChild(emptyBox);
+        return;
+    }
+
+    // Sortiere beide Kader nach plus_cr aufsteigend (niedrigste zuerst = Position #1 bis #6)
+    const sortedMul = [...mulPlayers].sort((a, b) => (parseFloat(a.plus_cr) || 999) - (parseFloat(b.plus_cr) || 999));
+    const sortedOpp = [...oppPlayers].sort((a, b) => (parseFloat(a.plus_cr) || 999) - (parseFloat(b.plus_cr) || 999));
+
+    const mulName = muelheimResult?.team_name || 'GC Mülheim';
+    const mulShort = getShortTeamName(mulName);
+    const oppShort = getShortTeamName(oppTeamName);
+
+    const mulScore = muelheimResult ? parseFloat(muelheimResult.score) : NaN;
+    const oppScore = oppResult ? parseFloat(oppResult.score) : NaN;
+    const diffScore = (!isNaN(mulScore) && !isNaN(oppScore)) ? (mulScore - oppScore) : null;
+
+    // Ø HCP berechnen
+    function calcAvgHcp(players) {
+        const valid = players.map(p => parseFloat(p.hcp)).filter(v => !isNaN(v));
+        if (valid.length === 0) return '-';
+        return (valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(1);
+    }
+    const mulAvgHcp = calcAvgHcp(sortedMul);
+    const oppAvgHcp = calcAvgHcp(sortedOpp);
+
+    // =========================================================================
+    // A. VS-Kopfzeile (Mülheim vs. Gegner) im blau-weißen Farbschema
+    // =========================================================================
+    const vsCard = el('div', 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3 sm:p-4 shadow-2xs');
+    const vsGrid = el('div', 'grid grid-cols-3 items-center gap-2 text-center');
+
+    // Links: Mülheim
+    const mulCol = el('div', 'text-left');
+    mulCol.appendChild(el('div', 'text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider', 'Mülheim'));
+    mulCol.appendChild(el('div', 'text-xs sm:text-sm font-extrabold text-blue-700 dark:text-sky-400 truncate', mulShort));
+    const mulScoreText = muelheimResult?.score ? `+${muelheimResult.score} ü. CR` : '-';
+    mulCol.appendChild(el('div', 'text-xs sm:text-sm font-bold text-slate-900 dark:text-white font-mono mt-0.5', mulScoreText));
+    mulCol.appendChild(el('div', 'text-[10px] text-slate-500 dark:text-slate-400 mt-0.5', `${muelheimResult?.points || '-'} Pkt • Ø HCP ${mulAvgHcp}`));
+    vsGrid.appendChild(mulCol);
+
+    // Mitte: VS Badge & Schlag-Differenz
+    const centerCol = el('div', 'flex flex-col items-center justify-center');
+    centerCol.appendChild(el('span', 'text-[10px] font-extrabold text-slate-400 uppercase tracking-widest', 'VS'));
+    let diffLabel = '-';
+    let diffBadgeCls = 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border ';
+    if (diffScore !== null) {
+        if (diffScore < 0) {
+            diffLabel = `Mülheim ${diffScore.toFixed(1)}`;
+            diffBadgeCls += 'bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-sky-200 border-blue-200 dark:border-blue-800';
+        } else if (diffScore > 0) {
+            diffLabel = `Mülheim +${diffScore.toFixed(1)}`;
+            diffBadgeCls += 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+        } else {
+            diffLabel = 'Gleichstand (0.0)';
+            diffBadgeCls += 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-400 border-blue-200 dark:border-blue-800';
+        }
+    }
+    const diffBadge = el('span', `${diffBadgeCls} font-mono mt-1 text-center`, diffLabel);
+    centerCol.appendChild(diffBadge);
+    vsGrid.appendChild(centerCol);
+
+    // Rechts: Gegner
+    const oppCol = el('div', 'text-right');
+    oppCol.appendChild(el('div', 'text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider', 'Gegner'));
+    oppCol.appendChild(el('div', 'text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate', oppShort));
+    const oppScoreText = oppResult?.score ? `+${oppResult.score} ü. CR` : '-';
+    oppCol.appendChild(el('div', 'text-xs sm:text-sm font-bold text-slate-900 dark:text-white font-mono mt-0.5', oppScoreText));
+    oppCol.appendChild(el('div', 'text-[10px] text-slate-500 dark:text-slate-400 mt-0.5', `${oppResult?.points || '-'} Pkt • Ø HCP ${oppAvgHcp}`));
+    vsGrid.appendChild(oppCol);
+
+    vsCard.appendChild(vsGrid);
+    container.appendChild(vsCard);
+
+    // =========================================================================
+    // B. Team-Splits & Streich-Puffer Card (Top 5 gewertet)
+    // =========================================================================
+    const hasScores5 = sortedMul.slice(0, 5).every(p => p.scores && p.scores.length >= 21) &&
+                       sortedOpp.slice(0, 5).every(p => p.scores && p.scores.length >= 21);
+
+    const splitsCard = el('div', 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3 shadow-2xs');
+    const splitsHeader = el('div', 'flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-1.5 mb-2');
+    splitsHeader.appendChild(el('span', 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200', '📊 Team-Splits (Top 5 gewertet)'));
+    splitsHeader.appendChild(el('span', 'text-[10px] text-slate-400', `${mulShort} vs. ${oppShort}`));
+    splitsCard.appendChild(splitsHeader);
+
+    const splitsTable = el('div', 'space-y-1.5 text-xs');
+
+    function makeSplitRow(label, valMul, valOpp) {
+        const row = el('div', 'flex items-center justify-between py-1 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/40');
+        const left = el('span', 'font-mono font-bold text-blue-700 dark:text-sky-400 text-xs w-16 text-left', String(valMul));
+
+        const midDiv = el('div', 'text-center flex-1');
+        midDiv.appendChild(el('span', 'text-[11px] text-slate-600 dark:text-slate-300 font-medium', label));
+        const numMul = parseFloat(String(valMul).replace('+', ''));
+        const numOpp = parseFloat(String(valOpp).replace('+', ''));
+        if (!isNaN(numMul) && !isNaN(numOpp)) {
+            const diffNum = numMul - numOpp;
+            const diffSign = diffNum < 0 ? `${diffNum.toFixed(0)}` : `+${diffNum.toFixed(0)}`;
+            const diffClass = diffNum < 0 ? 'text-blue-700 dark:text-sky-400 font-bold' : 'text-slate-500 font-medium';
+            midDiv.appendChild(el('span', `text-[10px] ml-1.5 ${diffClass} font-mono`, `(${diffSign})`));
+        }
+
+        const right = el('span', 'font-mono font-bold text-slate-800 dark:text-slate-200 text-xs w-16 text-right', String(valOpp));
+        row.appendChild(left);
+        row.appendChild(midDiv);
+        row.appendChild(right);
+        return row;
+    }
+
+    if (hasScores5) {
+        const mulOut = sortedMul.slice(0, 5).reduce((sum, p) => sum + (p.scores[9] || 0), 0);
+        const oppOut = sortedOpp.slice(0, 5).reduce((sum, p) => sum + (p.scores[9] || 0), 0);
+        splitsTable.appendChild(makeSplitRow('Front 9 (Out)', mulOut, oppOut));
+
+        const mulIn = sortedMul.slice(0, 5).reduce((sum, p) => sum + (p.scores[19] || 0), 0);
+        const oppIn = sortedOpp.slice(0, 5).reduce((sum, p) => sum + (p.scores[19] || 0), 0);
+        splitsTable.appendChild(makeSplitRow('Back 9 (In)', mulIn, oppIn));
+    }
+
+    // Streich-Puffer: Abstand zwischen Platz 5 und Streichergebnis Platz 6
+    if (sortedMul.length >= 6 && sortedOpp.length >= 6) {
+        const mulBuf = Math.max(0, (parseFloat(sortedMul[5].plus_cr) || 0) - (parseFloat(sortedMul[4].plus_cr) || 0));
+        const oppBuf = Math.max(0, (parseFloat(sortedOpp[5].plus_cr) || 0) - (parseFloat(sortedOpp[4].plus_cr) || 0));
+        splitsTable.appendChild(makeSplitRow('Streich-Puffer (P5 - P6)', `+${mulBuf.toFixed(1)}`, `+${oppBuf.toFixed(1)}`));
+    }
+
+    splitsCard.appendChild(splitsTable);
+    container.appendChild(splitsCard);
+
+    // =========================================================================
+    // C. Positions-Duelle (#1 bis #6)
+    // =========================================================================
+    const duellHeader = el('div', 'flex items-center justify-between pt-1');
+    duellHeader.appendChild(el('span', 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200', '⚔️ Positions-Duelle (#1 bis #6)'));
+    duellHeader.appendChild(el('span', 'text-[10px] text-slate-400', 'Tippen für Scorekarten'));
+    container.appendChild(duellHeader);
+
+    const maxRows = Math.min(6, Math.max(sortedMul.length, sortedOpp.length));
+    for (let i = 0; i < maxRows; i++) {
+        const pMul = sortedMul[i];
+        const pOpp = sortedOpp[i];
+        const isStreich = (i === 5);
+
+        const cardCls = isStreich
+            ? 'bg-slate-50/70 dark:bg-slate-900/40 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-2.5 opacity-80'
+            : 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 shadow-2xs';
+
+        const rowCard = el('div', cardCls);
+
+        // Header der Positionszeile
+        const topRow = el('div', 'flex items-center justify-between text-[11px] text-slate-400 font-bold mb-1.5 pb-1 border-b border-slate-100 dark:border-slate-700/60');
+        topRow.appendChild(el('span', 'text-blue-700 dark:text-sky-400 font-bold', `${mulShort} #${i + 1}`));
+
+        // Differenz in der Mitte
+        let diffText = '=';
+        let diffCls = 'text-slate-500 font-mono';
+        if (pMul && pOpp) {
+            const mulVal = parseFloat(pMul.plus_cr);
+            const oppVal = parseFloat(pOpp.plus_cr);
+            if (!isNaN(mulVal) && !isNaN(oppVal)) {
+                const diff = mulVal - oppVal;
+                if (diff < 0) {
+                    diffText = `${diff.toFixed(1)}`;
+                    diffCls = 'text-blue-700 dark:text-sky-400 font-bold font-mono';
+                } else if (diff > 0) {
+                    diffText = `+${diff.toFixed(1)}`;
+                    diffCls = 'text-slate-600 dark:text-slate-300 font-medium font-mono';
+                } else {
+                    diffText = 'AS (=)';
+                }
+            }
+        }
+        const badgeCenter = el('div', 'flex items-center gap-1');
+        if (isStreich) {
+            badgeCenter.appendChild(el('span', 'text-[9px] px-1.5 py-0.2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded font-bold uppercase', 'Streicher'));
+        }
+        badgeCenter.appendChild(el('span', `${diffCls} px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-900/60 text-[10px]`, diffText));
+        topRow.appendChild(badgeCenter);
+
+        topRow.appendChild(el('span', 'text-slate-600 dark:text-slate-300 font-bold text-right', `${oppShort} #${i + 1}`));
+        rowCard.appendChild(topRow);
+
+        // Spieler-Inhalte (2 Spalten: Links Mülheim, Rechts Gegner)
+        const playersGrid = el('div', 'grid grid-cols-2 gap-2 text-xs');
+
+        // Spieler Mülheim
+        const pMulBox = el('div', 'text-left');
+        if (pMul) {
+            const mulName = `${pMul.name || ''} ${pMul.familyname || ''}`.trim() || 'Spieler';
+            pMulBox.appendChild(el('div', 'font-bold text-slate-900 dark:text-white truncate', mulName));
+            const scoreDetail = el('div', 'text-[11px] font-mono text-blue-700 dark:text-sky-400 font-extrabold');
+            scoreDetail.textContent = pMul.plus_cr ? `+${pMul.plus_cr} ü. CR` : '-';
+            pMulBox.appendChild(scoreDetail);
+            pMulBox.appendChild(el('div', 'text-[10px] text-slate-500 font-mono', `Brutto: ${pMul.erg_brutto || '-'} • HCP ${pMul.hcp || '-'}`));
+        } else {
+            pMulBox.appendChild(el('span', 'text-slate-400 text-xs italic', 'Kein Spieler'));
+        }
+        playersGrid.appendChild(pMulBox);
+
+        // Spieler Gegner
+        const pOppBox = el('div', 'text-right');
+        if (pOpp) {
+            const oppName = `${pOpp.name || ''} ${pOpp.familyname || ''}`.trim() || 'Spieler';
+            pOppBox.appendChild(el('div', 'font-bold text-slate-900 dark:text-white truncate', oppName));
+            const scoreDetail = el('div', 'text-[11px] font-mono text-slate-700 dark:text-slate-300 font-bold');
+            scoreDetail.textContent = pOpp.plus_cr ? `+${pOpp.plus_cr} ü. CR` : '-';
+            pOppBox.appendChild(scoreDetail);
+            pOppBox.appendChild(el('div', 'text-[10px] text-slate-500 font-mono', `Brutto: ${pOpp.erg_brutto || '-'} • HCP ${pOpp.hcp || '-'}`));
+        } else {
+            pOppBox.appendChild(el('span', 'text-slate-400 text-xs italic', 'Kein Spieler'));
+        }
+        playersGrid.appendChild(pOppBox);
+
+        rowCard.appendChild(playersGrid);
+
+        // Ausklappbare Scorekarten für beide Spieler im Duell
+        const hasScorecards = (pMul && pMul.pars && pMul.pars.length >= 21) || (pOpp && pOpp.pars && pOpp.pars.length >= 21);
+        if (hasScorecards) {
+            const duellDetails = el('details', 'group mt-2 border-t border-slate-100 dark:border-slate-700/60 pt-1.5');
+            const summary = el('summary', 'cursor-pointer text-[10px] font-semibold text-blue-700 dark:text-sky-400 hover:text-blue-800 flex items-center justify-between select-none list-none py-0.5');
+            summary.appendChild(el('span', '', 'Scorekarten dieses Duells anzeigen'));
+            summary.appendChild(el('span', 'transition-transform group-open:rotate-180 text-xs', '▾'));
+            duellDetails.appendChild(summary);
+
+            const cardWrapper = el('div', 'space-y-2 mt-1.5');
+            if (pMul && pMul.pars && pMul.pars.length >= 21 && pMul.scores && pMul.scores.length >= 21) {
+                const wrapM = el('div');
+                wrapM.appendChild(el('div', 'text-[10px] font-bold text-blue-700 dark:text-sky-400 mb-0.5', `Scorekarte: ${pMul.name} ${pMul.familyname} (${mulShort})`));
+                wrapM.appendChild(renderScorecardTables(pMul.pars, pMul.scores));
+                cardWrapper.appendChild(wrapM);
+            }
+            if (pOpp && pOpp.pars && pOpp.pars.length >= 21 && pOpp.scores && pOpp.scores.length >= 21) {
+                const wrapO = el('div');
+                wrapO.appendChild(el('div', 'text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-0.5', `Scorekarte: ${pOpp.name} ${pOpp.familyname} (${oppShort})`));
+                wrapO.appendChild(renderScorecardTables(pOpp.pars, pOpp.scores));
+                cardWrapper.appendChild(wrapO);
+            }
+            duellDetails.appendChild(cardWrapper);
+            rowCard.appendChild(duellDetails);
+        }
+
+        container.appendChild(rowCard);
+    }
 }
 
 function closeModal() {
@@ -896,6 +1225,9 @@ function init() {
     document.getElementById('detailModal')?.addEventListener('click', closeModalOnBackdrop);
     document.getElementById('tabBtnTeams')?.addEventListener('click', () => switchModalTab('teams'));
     document.getElementById('tabBtnPlayers')?.addEventListener('click', () => switchModalTab('players'));
+
+    document.getElementById('btnViewSolo')?.addEventListener('click', () => setModalViewMode('solo'));
+    document.getElementById('btnViewCompare')?.addEventListener('click', () => setModalViewMode('compare'));
 
     document.getElementById('toggleAllBtn')?.addEventListener('click', toggleAllTableMatchdays);
 
