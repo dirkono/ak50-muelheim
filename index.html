@@ -39,7 +39,7 @@
                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
                     <span class="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
                 </span>
-                <span>Letztes Update: <strong class="text-slate-900 dark:text-white font-semibold">01.12.2026, 09:21 Uhr</strong></span>
+                <span>Letztes Update: <strong class="text-slate-900 dark:text-white font-semibold">01.12.2026, 09:46 Uhr</strong></span>
             </div>
             <span class="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60">
                 GV NRW
@@ -200,8 +200,20 @@
                     <div id="modalPlayerTeamBar" class="flex items-center gap-1.5 overflow-x-auto pb-1 mb-2 scrollbar-none">
                         <!-- Dynamisch generiert (Team-Chips) -->
                     </div>
+                    <!-- Umschalter für direkten Vergleich (wird nur angezeigt, wenn Gegner gewählt ist) -->
+                    <div id="modalCompareToggleBar" class="hidden grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl mb-2.5">
+                        <button id="btnViewSolo" class="py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center">
+                            👤 Nur Gegner
+                        </button>
+                        <button id="btnViewCompare" class="py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white">
+                            ⚔️ Vergleich mit Mülheim
+                        </button>
+                    </div>
                     <div id="modalPlayersList" class="space-y-2">
                         <!-- Dynamisch generiert -->
+                    </div>
+                    <div id="modalCompareContainer" class="hidden space-y-3">
+                        <!-- Dynamisch generiert (VS-Header, Splits, Positions-Duelle) -->
                     </div>
                 </div>
             </div>
