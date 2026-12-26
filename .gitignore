@@ -1,0 +1,20 @@
+.env
+secrets.env
+*.env
+*.token
+*.key
+*.pem
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.log
+*.bak
+*conflict*
+.last_deploy_hash
+Golf-Scraper Dokumentation.md
+data_muelheim.json
+ergebnisse.html
+mobile_view.html
+

@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 import struct
 import sys
+import time
 from typing import Any
 import zlib
 
@@ -290,6 +291,8 @@ class MatchdayTeamResult:
     points: str
     is_home: bool = False
     rank: int = 0
+    team_id: str = ""
+    players: list[PlayerScore] = field(default_factory=list)
 
 
 @dataclass
@@ -301,6 +304,7 @@ class MatchdayDetail:
     tee_info: str = ""
     team_results: list[MatchdayTeamResult] = field(default_factory=list)
     players: list[PlayerScore] = field(default_factory=list)
+    players_by_team: dict[str, list[PlayerScore]] = field(default_factory=dict)
     is_canceled: bool = False
     is_rescheduled: bool = False
     status_note: str = ""
@@ -680,19 +684,98 @@ class GVNRWScraper:
             logger.warning(f"Konnte Spieler für teamId {team_id} nicht laden: {e}")
             return []
 
+    def _process_player_scores(
+        self, raw_players: list[dict[str, Any]]
+    ) -> list[PlayerScore]:
+        """
+        Verarbeitet Roh-Spielerdaten eines Teams, bereinigt Zeichenketten
+        und markiert das Streichergebnis.
+        """
+        players_list: list[PlayerScore] = []
+        max_plus_cr = -999.0
+        worst_player_idx = -1
+        has_explicit_streich = False
+
+        for p_idx, p in enumerate(raw_players):
+            raw_plus_cr = str(p.get("plusCR") or p.get("plus_cr") or "")
+            raw_brutto = str(p.get("erg_brutto") or p.get("brutto") or "")
+            is_streich = "(" in raw_plus_cr or "(" in raw_brutto or bool(p.get("is_streichergebnis"))
+            if is_streich:
+                has_explicit_streich = True
+
+            clean_plus_cr = raw_plus_cr.replace("(", "").replace(")", "").replace("+", "").strip()
+            clean_brutto = raw_brutto.replace("(", "").replace(")", "").strip()
+
+            try:
+                p_cr_float = float(clean_plus_cr)
+                if p_cr_float > max_plus_cr:
+                    max_plus_cr = p_cr_float
+                    worst_player_idx = p_idx
+            except (ValueError, TypeError):
+                pass
+
+            players_list.append(
+                PlayerScore(
+                    name=(p.get("name") or "").strip(),
+                    familyname=(p.get("familyname") or "").strip(),
+                    hcp=(p.get("hcp") or "").strip(),
+                    playinhcp=(p.get("playinhcp") or "").strip(),
+                    erg_brutto=clean_brutto,
+                    plus_cr=clean_plus_cr,
+                    is_streichergebnis=is_streich,
+                    pars=p.get("pars") or [],
+                    scores=p.get("scores") or [],
+                )
+            )
+
+        if not has_explicit_streich and len(players_list) >= 6 and worst_player_idx >= 0:
+            players_list[worst_player_idx].is_streichergebnis = True
+
+        return players_list
+
     def build_matchday_details(
         self,
         table: LeagueGroupTable,
         target_team_id: int | str | None = None,
     ) -> dict[str, MatchdayDetail]:
-        """Baut für jeden Spieltag die vollständige Detailansicht auf."""
+        """Baut für jeden Spieltag die vollständige Detailansicht aller Teams auf."""
         details: dict[str, MatchdayDetail] = {}
 
-        player_days_map: dict[str, dict[str, Any]] = {}
-        if target_team_id:
+        # 1. Sicherstellen, dass target_team_id (Mülheim) dem richtigen Team zugeordnet ist
+        muelheim_club_name = ""
+        for t in table.teams:
+            if "mülheim" in t.club.lower():
+                muelheim_club_name = t.club
+                if not t.team_id and target_team_id:
+                    t.team_id = str(target_team_id)
+                break
+        if not muelheim_club_name and table.teams:
+            muelheim_club_name = table.teams[0].club
+            if not table.teams[0].team_id and target_team_id:
+                table.teams[0].team_id = str(target_team_id)
+
+        # 2. Spielerdaten für alle Mannschaften der Gruppe abrufen (mit Rate-Limiting)
+        team_days_map: dict[str, dict[str, Any]] = {}
+        teams_to_fetch = [t for t in table.teams if t.team_id]
+        total_fetch = len(teams_to_fetch)
+
+        for idx, t in enumerate(teams_to_fetch, 1):
+            logger.info(
+                f"  [{idx}/{total_fetch}] Lade Einzelspieler für {t.club} (teamId {t.team_id})..."
+            )
+            raw_days = self.fetch_team_player_results(t.team_id)
+            team_days_map[t.club] = {
+                d.get("name", "").strip(): d for d in raw_days if d.get("name")
+            }
+            if idx < total_fetch:
+                time.sleep(0.2)
+
+        # Fallback für Unittests: Falls target_team_id übergeben wurde und noch nicht geladen ist
+        if target_team_id and muelheim_club_name not in team_days_map:
             raw_days = self.fetch_team_player_results(target_team_id)
-            for d in raw_days:
-                player_days_map[d.get("name", "").strip()] = d
+            team_days_map[muelheim_club_name] = {
+                d.get("name", "").strip(): d for d in raw_days if d.get("name")
+            }
 
         spieltage_names = [h for h in table.headers if "spieltag" in h.lower()]
 
@@ -716,6 +799,8 @@ class GVNRWScraper:
             points_idx = col_idx + 1 if col_idx + 1 < len(table.headers) else None
 
             team_res_list: list[MatchdayTeamResult] = []
+            players_by_team: dict[str, list[PlayerScore]] = {}
+
             for t in table.teams:
                 if col_idx < len(t.raw_data):
                     raw_score = t.raw_data[col_idx]
@@ -723,12 +808,19 @@ class GVNRWScraper:
                     is_home = "**" in raw_score or "*" in raw_score
                     clean_score = raw_score.replace("**", "").replace("*", "").strip()
 
+                    t_day_data = team_days_map.get(t.club, {}).get(day_name, {})
+                    raw_players = t_day_data.get("players") or []
+                    t_players = self._process_player_scores(raw_players)
+                    players_by_team[t.club] = t_players
+
                     team_res_list.append(
                         MatchdayTeamResult(
                             team_name=t.club,
                             score=clean_score,
                             points=raw_pts,
                             is_home=is_home,
+                            team_id=t.team_id,
+                            players=t_players,
                         )
                     )
 
@@ -743,63 +835,30 @@ class GVNRWScraper:
             for r_idx, item in enumerate(team_res_list, 1):
                 item.rank = r_idx
 
-            day_player_data = player_days_map.get(day_name, {})
-            venue = (day_player_data.get("clubname") or "").strip()
+            # Platzdaten & Austragungsort ermitteln
+            target_day_data = team_days_map.get(muelheim_club_name, {}).get(day_name, {})
+            if not target_day_data:
+                for td_map in team_days_map.values():
+                    if day_name in td_map and (td_map[day_name].get("clubname") or td_map[day_name].get("tee")):
+                        target_day_data = td_map[day_name]
+                        break
+
+            venue = (target_day_data.get("clubname") or "").strip()
             if not venue:
                 venue = table.matchday_venues.get(day_name, "")
             if not venue and "spieltag" in day_name.lower():
                 if len(table.teams) == 5 and day_name == "1. Spieltag":
                     venue = "Spielfrei (keine Spielansetzung)"
 
-            tee = (day_player_data.get("tee") or "").strip()
+            tee = (target_day_data.get("tee") or "").strip()
             date_val = table.matchday_dates.get(day_name, "")
-            if not date_val and day_player_data.get("date"):
-                date_val = str(day_player_data.get("date", "")).split()[0]
+            if not date_val and target_day_data.get("date"):
+                date_val = str(target_day_data.get("date", "")).split()[0]
 
-            raw_players = day_player_data.get("players") or []
-            players_list: list[PlayerScore] = []
-
-            max_plus_cr = -999.0
-            worst_player_idx = -1
-            has_explicit_streich = False
-
-            for p_idx, p in enumerate(raw_players):
-                raw_plus_cr = str(p.get("plusCR") or "")
-                raw_brutto = str(p.get("erg_brutto") or "")
-                is_streich = "(" in raw_plus_cr or "(" in raw_brutto
-                if is_streich:
-                    has_explicit_streich = True
-
-                clean_plus_cr = raw_plus_cr.replace("(", "").replace(")", "").replace("+", "").strip()
-                clean_brutto = raw_brutto.replace("(", "").replace(")", "").strip()
-
-                try:
-                    p_cr_float = float(clean_plus_cr)
-                    if p_cr_float > max_plus_cr:
-                        max_plus_cr = p_cr_float
-                        worst_player_idx = p_idx
-                except (ValueError, TypeError):
-                    pass
-
-                players_list.append(
-                    PlayerScore(
-                        name=(p.get("name") or "").strip(),
-                        familyname=(p.get("familyname") or "").strip(),
-                        hcp=(p.get("hcp") or "").strip(),
-                        playinhcp=(p.get("playinhcp") or "").strip(),
-                        erg_brutto=clean_brutto,
-                        plus_cr=clean_plus_cr,
-                        is_streichergebnis=is_streich,
-                        pars=p.get("pars") or [],
-                        scores=p.get("scores") or [],
-                    )
-                )
-
-            if not has_explicit_streich and len(players_list) >= 6 and worst_player_idx >= 0:
-                players_list[worst_player_idx].is_streichergebnis = True
+            muelheim_players = players_by_team.get(muelheim_club_name) or []
 
             # Dynamische Prüfung auf Ausfall / Nachholtermin / Geplant
-            has_sc = day_has_scores.get(day_name, False) or len(players_list) > 0
+            has_sc = day_has_scores.get(day_name, False) or len(muelheim_players) > 0
             is_canceled = False
             is_rescheduled = False
             status_note = ""
@@ -843,7 +902,8 @@ class GVNRWScraper:
                 venue=venue,
                 tee_info=tee,
                 team_results=team_res_list,
-                players=players_list,
+                players=muelheim_players,
+                players_by_team=players_by_team,
                 is_canceled=is_canceled,
                 is_rescheduled=is_rescheduled,
                 status_note=status_note,
@@ -866,6 +926,8 @@ class GVNRWScraper:
                     details[c_day].team_results = r_det.team_results
                 if not details[c_day].players:
                     details[c_day].players = r_det.players
+                if not details[c_day].players_by_team:
+                    details[c_day].players_by_team = r_det.players_by_team
 
                 # Auch in team.matchdays des Spieltags eintragen
                 for t in table.teams:
@@ -1123,8 +1185,8 @@ class GVNRWScraper:
                     <button class="py-2 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center" id="tabBtnTeams">
                         🏆 Mannschaftswertung
                     </button>
-                    <button class="py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center" id="tabBtnPlayers">
-                        👤 Einzelspieler (Mülheim)
+                    <button class="py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center truncate" id="tabBtnPlayers">
+                        👤 Einzelspieler
                     </button>
                 </div>
 
@@ -1138,6 +1200,7 @@ class GVNRWScraper:
                                     <th class="py-2 px-2.5">Mannschaft</th>
                                     <th class="py-2 px-2.5 text-right">Schläge &gt; CR</th>
                                     <th class="py-2 px-2.5 text-right">Punkte</th>
+                                    <th class="py-2 px-1 text-center w-7"></th>
                                 </tr>
                             </thead>
                             <tbody id="modalTeamResultsBody" class="divide-y divide-slate-100 dark:divide-slate-700/60">
@@ -1145,12 +1208,30 @@ class GVNRWScraper:
                             </tbody>
                         </table>
                     </div>
+                    <p class="text-[11px] text-slate-400 dark:text-slate-500 text-center mt-2 flex items-center justify-center gap-1">
+                        <span>👉</span> <span>Tippe auf eine Mannschaft, um deren Einzelspieler zu sehen</span>
+                    </p>
                 </div>
 
                 <!-- Tab Content 2: Player Results -->
                 <div id="tabContentPlayers" class="hidden space-y-2">
+                    <div id="modalPlayerTeamBar" class="flex items-center gap-1.5 overflow-x-auto pb-1 mb-2 scrollbar-none">
+                        <!-- Dynamisch generiert (Team-Chips) -->
+                    </div>
+                    <!-- Umschalter für direkten Vergleich (wird nur angezeigt, wenn Gegner gewählt ist) -->
+                    <div id="modalCompareToggleBar" class="hidden grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl mb-2.5">
+                        <button id="btnViewSolo" class="py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center">
+                            👤 Nur Gegner
+                        </button>
+                        <button id="btnViewCompare" class="py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white">
+                            ⚔️ Vergleich mit Mülheim
+                        </button>
+                    </div>
                     <div id="modalPlayersList" class="space-y-2">
                         <!-- Dynamisch generiert -->
+                    </div>
+                    <div id="modalCompareContainer" class="hidden space-y-3">
+                        <!-- Dynamisch generiert (VS-Header, Splits, Positions-Duelle) -->
                     </div>
                 </div>
             </div>
@@ -1323,7 +1404,18 @@ const urlParams = new URLSearchParams(window.location.search);
 let currentYear = urlParams.get('year') || localStorage.getItem('gvnrw_year') || '2026';
 let currentTeam = urlParams.get('team') || localStorage.getItem('gvnrw_team') || '1';
 let currentModalTab = 'teams';
+let currentModalDayKey = null;
+let currentModalTeamName = null;
+let currentModalViewMode = 'solo';
 let allTableExpanded = false;
+
+function getShortTeamName(name) {
+    if (!name) return 'Team';
+    return name
+        .replace(/^(Golfclub|im Golfclub|Golf Club|Golf-Club|GC|im)\\s+/i, '')
+        .replace(/\\s+e\\.V\\.?/i, '')
+        .trim();
+}
 
 // 4. UI-Hilfsfunktionen & Sharing
 function showToast(message, icon = '📋') {
@@ -1760,6 +1852,8 @@ function openMatchdayModal(dayKey) {
     const d = groupData?.matchdays_details?.[dayKey];
     if (!d) return;
 
+    currentModalDayKey = dayKey;
+
     const titleEl = document.getElementById('modalDayTitle');
     const dateEl = document.getElementById('modalDayDate');
     const venueEl = document.getElementById('modalVenueText');
@@ -1795,189 +1889,613 @@ function openMatchdayModal(dayKey) {
         }
     }
 
-    // Tab 1: Teams
-    const teamBody = document.getElementById('modalTeamResultsBody');
-    if (teamBody) {
-        teamBody.replaceChildren();
-        const results = d.team_results || [];
-        if (results.length === 0) {
-            const tr = el('tr');
-            const td = el('td', 'py-6 text-center text-slate-400', 'Keine Mannschaftsergebnisse für diesen Spieltag.');
-            td.colSpan = 4;
-            tr.appendChild(td);
-            teamBody.appendChild(tr);
-        } else {
-            results.forEach(r => {
-                const isMuelheim = (r.team_name || '').toLowerCase().includes('mülheim');
-                const rowBg = isMuelheim ? 'bg-blue-50/90 dark:bg-blue-950/60 font-bold' : '';
-                const tr = el('tr', rowBg);
-
-                tr.appendChild(el('td', 'py-2 px-2.5 text-center font-semibold text-slate-500', r.rank ? `#${r.rank}` : '-'));
-                const tdName = el('td', 'py-2 px-2.5 font-medium text-slate-900 dark:text-white flex items-center gap-1.5', r.team_name || '-');
-                if (isMuelheim) {
-                    tdName.appendChild(el('span', 'text-xs', ' 🏌️‍♂️'));
-                }
-                tr.appendChild(tdName);
-
-                tr.appendChild(el('td', 'py-2 px-2.5 text-right font-mono text-slate-700 dark:text-slate-300', String(r.score != null ? r.score : '-')));
-                tr.appendChild(el('td', 'py-2 px-2.5 text-right font-bold text-blue-700 dark:text-sky-400', r.points ? `${r.points} Pkt` : '-'));
-                teamBody.appendChild(tr);
-            });
-        }
+    // Standard-Team ermitteln: Bevorzuge Mülheim, sonst erstes Team der Gruppe
+    const muelheimResult = (d.team_results || []).find(r => (r.team_name || '').toLowerCase().includes('mülheim'));
+    if (muelheimResult) {
+        currentModalTeamName = muelheimResult.team_name;
+    } else if (d.team_results && d.team_results.length > 0) {
+        currentModalTeamName = d.team_results[0].team_name;
+    } else {
+        currentModalTeamName = 'GC Mülheim';
     }
 
-    // Tab 2: Players
-    const playersList = document.getElementById('modalPlayersList');
-    if (playersList) {
-        playersList.replaceChildren();
-        const players = d.players || [];
-        if (players.length === 0) {
-            playersList.appendChild(el('p', 'text-center py-6 text-xs text-slate-400', 'Keine Spieler-Einzelergebnisse hinterlegt.'));
-        } else {
-            players.forEach(p => {
-                const isStreich = !!(p.is_streichergebnis || p.is_cutoff);
-                const cardBg = isStreich
-                    ? 'bg-slate-50/70 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700 opacity-75'
-                    : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 shadow-2xs';
-
-                const card = el('div', `${cardBg} p-3 rounded-xl border`);
-                const headerRow = el('div', 'flex justify-between items-start');
-
-                const leftDiv = el('div');
-                const nameRow = el('div', 'font-bold text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5');
-                const firstName = p.name || '';
-                const lastName = p.familyname || '';
-                const fullName = p.player_name || `${firstName} ${lastName}`.trim() || 'Spieler';
-                nameRow.appendChild(el('span', '', fullName));
-                if (isStreich) {
-                    nameRow.appendChild(el('span', 'text-[10px] px-1.5 py-0.2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-sm font-semibold', 'Streichergebnis'));
-                }
-                leftDiv.appendChild(nameRow);
-
-                const hcpRow = el('div', 'text-[11px] text-slate-500 dark:text-slate-400 mt-0.5', 'HCP: ');
-                hcpRow.appendChild(el('strong', 'text-slate-700 dark:text-slate-300', String(p.hcp || '-')));
-                if (p.playinhcp) {
-                    const spHcp = el('span', '', ' • Sp.HCP: ');
-                    spHcp.appendChild(el('strong', 'text-slate-700 dark:text-slate-300', String(p.playinhcp)));
-                    hcpRow.appendChild(spHcp);
-                }
-                leftDiv.appendChild(hcpRow);
-                headerRow.appendChild(leftDiv);
-
-                const rightDiv = el('div', 'text-right');
-                const rawPlusCr = (p.plus_cr !== undefined && p.plus_cr !== null && p.plus_cr !== '') ? p.plus_cr : p.cr_diff;
-                let plusCrText = '-';
-                if (rawPlusCr !== undefined && rawPlusCr !== null && rawPlusCr !== '') {
-                    const num = parseFloat(rawPlusCr);
-                    plusCrText = (!isNaN(num) && num > 0 ? '+' + rawPlusCr : String(rawPlusCr)) + ' ü. CR';
-                }
-                rightDiv.appendChild(el('div', 'text-xs sm:text-sm font-extrabold text-blue-700 dark:text-sky-400 font-mono', plusCrText));
-
-                const bruttoScore = p.erg_brutto || p.brutto || '-';
-                rightDiv.appendChild(el('div', 'text-[11px] text-slate-500 font-mono', `Brutto: ${bruttoScore}`));
-                headerRow.appendChild(rightDiv);
-
-                card.appendChild(headerRow);
-
-                // Loch-für-Loch Scorekarte
-                if (p.pars && p.pars.length >= 21 && p.scores && p.scores.length >= 21) {
-                    const tableWrap = el('div', 'mt-2 text-[10px] overflow-x-auto');
-
-                    function formatHole(score, par) {
-                        const td = el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-mono text-center');
-                        if (score == null || par == null) {
-                            td.textContent = '-';
-                            return td;
-                        }
-                        const diff = score - par;
-                        let badgeCls = 'text-slate-800 dark:text-slate-200 font-medium';
-                        if (diff <= -2) badgeCls = 'bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-extrabold px-1 rounded';
-                        else if (diff === -1) badgeCls = 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold px-1 rounded';
-                        else if (diff === 0) badgeCls = 'text-slate-700 dark:text-slate-300';
-                        else if (diff === 1) badgeCls = 'text-slate-900 dark:text-slate-100 font-semibold';
-                        else badgeCls = 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold px-1 rounded';
-                        td.appendChild(el('span', badgeCls, String(score)));
-                        return td;
-                    }
-
-                    // Front 9 Tabelle
-                    const tableF = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700');
-                    const theadF = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
-                    const trHeaderF = el('tr');
-                    trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
-                    for (let i = 0; i < 9; i++) {
-                        trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i + 1)));
-                    }
-                    trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'OUT'));
-                    theadF.appendChild(trHeaderF);
-                    tableF.appendChild(theadF);
-
-                    const tbodyF = el('tbody');
-                    const trParF = el('tr', 'text-slate-500');
-                    trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
-                    for (let i = 0; i < 9; i++) {
-                        trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(p.pars[i] != null ? p.pars[i] : '-')));
-                    }
-                    trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(p.pars[9] != null ? p.pars[9] : '-')));
-                    tbodyF.appendChild(trParF);
-
-                    const trScoreF = el('tr');
-                    trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
-                    for (let i = 0; i < 9; i++) {
-                        trScoreF.appendChild(formatHole(p.scores[i], p.pars[i]));
-                    }
-                    trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(p.scores[9] != null ? p.scores[9] : '-')));
-                    tbodyF.appendChild(trScoreF);
-                    tableF.appendChild(tbodyF);
-                    tableWrap.appendChild(tableF);
-
-                    // Back 9 Tabelle
-                    const tableB = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700 mt-1');
-                    const theadB = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
-                    const trHeaderB = el('tr');
-                    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
-                    for (let i = 10; i < 19; i++) {
-                        trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i)));
-                    }
-                    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'IN'));
-                    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-900 dark:text-blue-200', 'TOT'));
-                    theadB.appendChild(trHeaderB);
-                    tableB.appendChild(theadB);
-
-                    const tbodyB = el('tbody');
-                    const trParB = el('tr', 'text-slate-500');
-                    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
-                    for (let i = 10; i < 19; i++) {
-                        trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(p.pars[i] != null ? p.pars[i] : '-')));
-                    }
-                    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(p.pars[19] != null ? p.pars[19] : '-')));
-                    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-100/60 dark:bg-slate-800/60', String(p.pars[20] != null ? p.pars[20] : '-')));
-                    tbodyB.appendChild(trParB);
-
-                    const trScoreB = el('tr');
-                    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
-                    for (let i = 10; i < 19; i++) {
-                        trScoreB.appendChild(formatHole(p.scores[i], p.pars[i]));
-                    }
-                    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(p.scores[19] != null ? p.scores[19] : '-')));
-                    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 font-mono text-center', String(p.scores[20] != null ? p.scores[20] : '-')));
-                    tbodyB.appendChild(trScoreB);
-                    tableB.appendChild(tbodyB);
-                    tableWrap.appendChild(tableB);
-
-                    card.appendChild(tableWrap);
-                }
-
-                playersList.appendChild(card);
-            });
-        }
-    }
+    renderModalTeams(d);
+    renderModalPlayers(d, currentModalTeamName);
 
     switchModalTab('teams');
     const modal = document.getElementById('detailModal');
     if (modal) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+    }
+}
+
+function renderModalTeams(d) {
+    const teamBody = document.getElementById('modalTeamResultsBody');
+    if (!teamBody) return;
+    teamBody.replaceChildren();
+    const results = d.team_results || [];
+    if (results.length === 0) {
+        const tr = el('tr');
+        const td = el('td', 'py-6 text-center text-slate-400', 'Keine Mannschaftsergebnisse für diesen Spieltag.');
+        td.colSpan = 5;
+        tr.appendChild(td);
+        teamBody.appendChild(tr);
+        return;
+    }
+
+    results.forEach(r => {
+        const isMuelheim = (r.team_name || '').toLowerCase().includes('mülheim');
+        const isSelected = (r.team_name === currentModalTeamName);
+
+        let rowClasses = 'cursor-pointer transition-all hover:bg-blue-50/70 dark:hover:bg-slate-700/60 active:scale-[0.99] ';
+        if (isSelected) {
+            rowClasses += 'bg-blue-50/90 dark:bg-blue-950/70 font-semibold ring-1 ring-inset ring-blue-500/50';
+        } else if (isMuelheim) {
+            rowClasses += 'bg-slate-50/80 dark:bg-slate-900/40 font-medium';
+        }
+
+        const tr = el('tr', rowClasses);
+        tr.title = `Einzelspieler von ${r.team_name} anzeigen`;
+
+        tr.appendChild(el('td', 'py-2.5 px-2.5 text-center font-semibold text-slate-500', r.rank ? `#${r.rank}` : '-'));
+        const tdName = el('td', 'py-2.5 px-2.5 font-medium text-slate-900 dark:text-white flex items-center gap-1.5');
+        tdName.appendChild(el('span', '', r.team_name || '-'));
+        if (isMuelheim) {
+            tdName.appendChild(el('span', 'text-xs shrink-0', '🏌️‍♂️'));
+        }
+        tr.appendChild(tdName);
+
+        tr.appendChild(el('td', 'py-2.5 px-2.5 text-right font-mono text-slate-700 dark:text-slate-300', String(r.score != null ? r.score : '-')));
+        tr.appendChild(el('td', 'py-2.5 px-2.5 text-right font-bold text-blue-700 dark:text-sky-400', r.points ? `${r.points} Pkt` : '-'));
+
+        const tdArrow = el('td', 'py-2.5 px-1 text-center text-slate-400 dark:text-slate-500 text-xs');
+        tdArrow.appendChild(el('span', 'inline-block transition-transform', '➜'));
+        tr.appendChild(tdArrow);
+
+        tr.addEventListener('click', () => {
+            selectModalTeam(r.team_name);
+            switchModalTab('players');
+        });
+
+        teamBody.appendChild(tr);
+    });
+}
+
+function selectModalTeam(teamName) {
+    currentModalTeamName = teamName;
+    const groupData = GVNRW_DATA[currentYear]?.[currentTeam];
+    const d = groupData?.matchdays_details?.[currentModalDayKey];
+    if (!d) return;
+
+    renderModalTeams(d);
+    renderModalPlayers(d, currentModalTeamName);
+}
+
+function setModalViewMode(mode) {
+    currentModalViewMode = mode;
+    const groupData = GVNRW_DATA[currentYear]?.[currentTeam];
+    const d = groupData?.matchdays_details?.[currentModalDayKey];
+    if (!d) return;
+
+    renderModalPlayers(d, currentModalTeamName);
+}
+
+function renderScorecardTables(pars, scores) {
+    const tableWrap = el('div', 'text-[10px] overflow-x-auto');
+
+    function formatHole(score, par) {
+        const td = el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-mono text-center');
+        if (score == null || par == null) {
+            td.textContent = '-';
+            return td;
+        }
+        const diff = score - par;
+        let badgeCls = 'text-slate-800 dark:text-slate-200 font-medium';
+        if (diff <= -2) badgeCls = 'bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-extrabold px-1 rounded';
+        else if (diff === -1) badgeCls = 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold px-1 rounded';
+        else if (diff === 0) badgeCls = 'text-slate-700 dark:text-slate-300';
+        else if (diff === 1) badgeCls = 'text-slate-900 dark:text-slate-100 font-semibold';
+        else badgeCls = 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold px-1 rounded';
+        td.appendChild(el('span', badgeCls, String(score)));
+        return td;
+    }
+
+    // Front 9 Tabelle
+    const tableF = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700');
+    const theadF = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
+    const trHeaderF = el('tr');
+    trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
+    for (let i = 0; i < 9; i++) {
+        trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i + 1)));
+    }
+    trHeaderF.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'OUT'));
+    theadF.appendChild(trHeaderF);
+    tableF.appendChild(theadF);
+
+    const tbodyF = el('tbody');
+    const trParF = el('tr', 'text-slate-500');
+    trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
+    for (let i = 0; i < 9; i++) {
+        trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(pars[i] != null ? pars[i] : '-')));
+    }
+    trParF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(pars[9] != null ? pars[9] : '-')));
+    tbodyF.appendChild(trParF);
+
+    const trScoreF = el('tr');
+    trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
+    for (let i = 0; i < 9; i++) {
+        trScoreF.appendChild(formatHole(scores[i], pars[i]));
+    }
+    trScoreF.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(scores[9] != null ? scores[9] : '-')));
+    tbodyF.appendChild(trScoreF);
+    tableF.appendChild(tbodyF);
+    tableWrap.appendChild(tableF);
+
+    // Back 9 Tabelle
+    const tableB = el('table', 'w-full border-collapse border border-slate-200 dark:border-slate-700 mt-1');
+    const theadB = el('thead', 'bg-slate-100 dark:bg-slate-900/60 text-slate-600 dark:text-slate-400');
+    const trHeaderB = el('tr');
+    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-left font-semibold', 'Loch'));
+    for (let i = 10; i < 19; i++) {
+        trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-medium', String(i)));
+    }
+    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-slate-200/60 dark:bg-slate-800', 'IN'));
+    trHeaderB.appendChild(el('th', 'p-1 border border-slate-200 dark:border-slate-700 font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-900 dark:text-blue-200', 'TOT'));
+    theadB.appendChild(trHeaderB);
+    tableB.appendChild(theadB);
+
+    const tbodyB = el('tbody');
+    const trParB = el('tr', 'text-slate-500');
+    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-400', 'Par'));
+    for (let i = 10; i < 19; i++) {
+        trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center text-slate-400 font-mono', String(pars[i] != null ? pars[i] : '-')));
+    }
+    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-semibold bg-slate-100/60 dark:bg-slate-800/60', String(pars[19] != null ? pars[19] : '-')));
+    trParB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-100/60 dark:bg-slate-800/60', String(pars[20] != null ? pars[20] : '-')));
+    tbodyB.appendChild(trParB);
+
+    const trScoreB = el('tr');
+    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300', 'Score'));
+    for (let i = 10; i < 19; i++) {
+        trScoreB.appendChild(formatHole(scores[i], pars[i]));
+    }
+    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold bg-slate-200/60 dark:bg-slate-800', String(scores[19] != null ? scores[19] : '-')));
+    trScoreB.appendChild(el('td', 'p-1 border border-slate-200 dark:border-slate-700 font-extrabold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 font-mono text-center', String(scores[20] != null ? scores[20] : '-')));
+    tbodyB.appendChild(trScoreB);
+    tableB.appendChild(tbodyB);
+    tableWrap.appendChild(tableB);
+
+    return tableWrap;
+}
+
+function renderModalPlayers(d, teamName) {
+    const isMuelheim = (teamName || '').toLowerCase().includes('mülheim');
+    const tabBtnPlayers = document.getElementById('tabBtnPlayers');
+    const shortName = getShortTeamName(teamName);
+
+    if (tabBtnPlayers) {
+        if (!isMuelheim && currentModalViewMode === 'compare') {
+            tabBtnPlayers.textContent = `⚔️ Mülheim vs. ${shortName}`;
+        } else {
+            tabBtnPlayers.textContent = `👤 Einzelspieler (${shortName})`;
+        }
+    }
+
+    // Team-Pill-Leiste befüllen
+    const teamBar = document.getElementById('modalPlayerTeamBar');
+    if (teamBar) {
+        teamBar.replaceChildren();
+        const results = d.team_results || [];
+        results.forEach(r => {
+            const isSelected = (r.team_name === teamName);
+            const rShort = getShortTeamName(r.team_name);
+            const btnCls = isSelected
+                ? 'py-1 px-2.5 text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs shrink-0 transition-all cursor-pointer'
+                : 'py-1 px-2.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0 transition-all cursor-pointer';
+            const btn = el('button', btnCls, rShort);
+            btn.title = r.team_name;
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectModalTeam(r.team_name);
+            });
+            teamBar.appendChild(btn);
+        });
+    }
+
+    const toggleBar = document.getElementById('modalCompareToggleBar');
+    const playersList = document.getElementById('modalPlayersList');
+    const compareContainer = document.getElementById('modalCompareContainer');
+
+    // Wenn Mülheim ausgewählt ist: Kein Vergleichs-Schalter nötig
+    if (isMuelheim) {
+        if (toggleBar) toggleBar.classList.add('hidden');
+        if (compareContainer) compareContainer.classList.add('hidden');
+        if (playersList) playersList.classList.remove('hidden');
+    } else {
+        // Wenn ein Gegner gewählt ist: Umschalter anzeigen & Buttons stylen
+        if (toggleBar) toggleBar.classList.remove('hidden');
+        const btnSolo = document.getElementById('btnViewSolo');
+        const btnComp = document.getElementById('btnViewCompare');
+        if (btnSolo && btnComp) {
+            const isComp = (currentModalViewMode === 'compare');
+            btnSolo.className = !isComp
+                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
+                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white cursor-pointer';
+            btnComp.className = isComp
+                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
+                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white cursor-pointer';
+        }
+
+        if (currentModalViewMode === 'compare') {
+            if (playersList) playersList.classList.add('hidden');
+            if (compareContainer) {
+                compareContainer.classList.remove('hidden');
+                renderModalComparison(d, teamName);
+            }
+            return;
+        } else {
+            if (compareContainer) compareContainer.classList.add('hidden');
+            if (playersList) playersList.classList.remove('hidden');
+        }
+    }
+
+    // Einzelspieler für das ausgewählte Team (Solo-Modus) rendern
+    if (!playersList) return;
+    playersList.replaceChildren();
+
+    let players = [];
+    const teamRes = (d.team_results || []).find(r => r.team_name === teamName);
+    if (teamRes && Array.isArray(teamRes.players) && teamRes.players.length > 0) {
+        players = teamRes.players;
+    } else if (d.players_by_team && Array.isArray(d.players_by_team[teamName]) && d.players_by_team[teamName].length > 0) {
+        players = d.players_by_team[teamName];
+    } else if (isMuelheim && Array.isArray(d.players) && d.players.length > 0) {
+        players = d.players;
+    }
+
+    if (players.length === 0) {
+        const emptyBox = el('div', 'p-6 text-center bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 my-2');
+        emptyBox.appendChild(el('div', 'text-2xl mb-1.5', '⛳'));
+        emptyBox.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', 'Noch keine Einzelspieler-Daten verfügbar'));
+        emptyBox.appendChild(el('p', 'text-slate-500 dark:text-slate-400', `Für ${teamName} liegen an diesem Spieltag keine Einzelergebnisse vor.`));
+        playersList.appendChild(emptyBox);
+        return;
+    }
+
+    players.forEach(p => {
+        const isStreich = !!(p.is_streichergebnis || p.is_cutoff);
+        const cardBg = isStreich
+            ? 'bg-slate-50/70 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700 opacity-75'
+            : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 shadow-2xs';
+
+        const card = el('div', `${cardBg} p-3 rounded-xl border`);
+        const headerRow = el('div', 'flex justify-between items-start');
+
+        const leftDiv = el('div');
+        const nameRow = el('div', 'font-bold text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap');
+        const firstName = p.name || '';
+        const lastName = p.familyname || '';
+        const fullName = p.player_name || `${firstName} ${lastName}`.trim() || 'Spieler';
+        nameRow.appendChild(el('span', '', fullName));
+        if (isStreich) {
+            nameRow.appendChild(el('span', 'text-[10px] px-1.5 py-0.2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-sm font-semibold', 'Streichergebnis'));
+        }
+        leftDiv.appendChild(nameRow);
+
+        const hcpRow = el('div', 'text-[11px] text-slate-500 dark:text-slate-400 mt-0.5', 'HCP: ');
+        hcpRow.appendChild(el('strong', 'text-slate-700 dark:text-slate-300', String(p.hcp || '-')));
+        if (p.playinhcp) {
+            const spHcp = el('span', '', ' • Sp.HCP: ');
+            spHcp.appendChild(el('strong', 'text-slate-700 dark:text-slate-300', String(p.playinhcp)));
+            hcpRow.appendChild(spHcp);
+        }
+        leftDiv.appendChild(hcpRow);
+        headerRow.appendChild(leftDiv);
+
+        const rightDiv = el('div', 'text-right');
+        const rawPlusCr = (p.plus_cr !== undefined && p.plus_cr !== null && p.plus_cr !== '') ? p.plus_cr : p.cr_diff;
+        let plusCrText = '-';
+        if (rawPlusCr !== undefined && rawPlusCr !== null && rawPlusCr !== '') {
+            const num = parseFloat(rawPlusCr);
+            plusCrText = (!isNaN(num) && num > 0 ? '+' + rawPlusCr : String(rawPlusCr)) + ' ü. CR';
+        }
+        rightDiv.appendChild(el('div', 'text-xs sm:text-sm font-extrabold text-blue-700 dark:text-sky-400 font-mono', plusCrText));
+
+        const bruttoScore = p.erg_brutto || p.brutto || '-';
+        rightDiv.appendChild(el('div', 'text-[11px] text-slate-500 font-mono', `Brutto: ${bruttoScore}`));
+        headerRow.appendChild(rightDiv);
+
+        card.appendChild(headerRow);
+
+        // Loch-für-Loch Scorekarte mit ausklappbarem details-Element
+        if (p.pars && p.pars.length >= 21 && p.scores && p.scores.length >= 21) {
+            const detailsElem = el('details', 'group mt-2 border-t border-slate-100 dark:border-slate-700/60 pt-1.5');
+            detailsElem.open = true;
+
+            const summary = el('summary', 'cursor-pointer text-[11px] font-semibold text-blue-700 dark:text-sky-400 hover:text-blue-800 dark:hover:text-sky-300 flex items-center justify-between py-0.5 select-none list-none');
+            summary.appendChild(el('span', '', 'Scorekarte (18 Loch)'));
+            summary.appendChild(el('span', 'text-xs transition-transform group-open:rotate-180', '▾'));
+            detailsElem.appendChild(summary);
+
+            detailsElem.appendChild(renderScorecardTables(p.pars, p.scores));
+            card.appendChild(detailsElem);
+        }
+
+        playersList.appendChild(card);
+    });
+}
+
+function renderModalComparison(d, oppTeamName) {
+    const container = document.getElementById('modalCompareContainer');
+    if (!container) return;
+    container.replaceChildren();
+
+    // 1. Teams & Spieler ermitteln
+    const muelheimResult = (d.team_results || []).find(r => (r.team_name || '').toLowerCase().includes('mülheim'));
+    const oppResult = (d.team_results || []).find(r => r.team_name === oppTeamName);
+
+    let mulPlayers = [];
+    if (muelheimResult && Array.isArray(muelheimResult.players) && muelheimResult.players.length > 0) {
+        mulPlayers = muelheimResult.players;
+    } else if (d.players && Array.isArray(d.players) && d.players.length > 0) {
+        mulPlayers = d.players;
+    }
+
+    let oppPlayers = [];
+    if (oppResult && Array.isArray(oppResult.players) && oppResult.players.length > 0) {
+        oppPlayers = oppResult.players;
+    } else if (d.players_by_team && Array.isArray(d.players_by_team[oppTeamName])) {
+        oppPlayers = d.players_by_team[oppTeamName];
+    }
+
+    if (mulPlayers.length === 0 || oppPlayers.length === 0) {
+        const emptyBox = el('div', 'p-6 text-center bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 my-2');
+        emptyBox.appendChild(el('div', 'text-2xl mb-1.5', '⛳'));
+        emptyBox.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', 'Kein direkter Vergleich möglich'));
+        emptyBox.appendChild(el('p', 'text-slate-500 dark:text-slate-400', 'Für mindestens eine der Mannschaften liegen an diesem Spieltag keine Einzelspieler-Ergebnisse vor.'));
+        container.appendChild(emptyBox);
+        return;
+    }
+
+    // Sortiere beide Kader nach plus_cr aufsteigend (niedrigste zuerst = Position #1 bis #6)
+    const sortedMul = [...mulPlayers].sort((a, b) => (parseFloat(a.plus_cr) || 999) - (parseFloat(b.plus_cr) || 999));
+    const sortedOpp = [...oppPlayers].sort((a, b) => (parseFloat(a.plus_cr) || 999) - (parseFloat(b.plus_cr) || 999));
+
+    const mulName = muelheimResult?.team_name || 'GC Mülheim';
+    const mulShort = getShortTeamName(mulName);
+    const oppShort = getShortTeamName(oppTeamName);
+
+    const mulScore = muelheimResult ? parseFloat(muelheimResult.score) : NaN;
+    const oppScore = oppResult ? parseFloat(oppResult.score) : NaN;
+    const diffScore = (!isNaN(mulScore) && !isNaN(oppScore)) ? (mulScore - oppScore) : null;
+
+    // Ø HCP berechnen
+    function calcAvgHcp(players) {
+        const valid = players.map(p => parseFloat(p.hcp)).filter(v => !isNaN(v));
+        if (valid.length === 0) return '-';
+        return (valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(1);
+    }
+    const mulAvgHcp = calcAvgHcp(sortedMul);
+    const oppAvgHcp = calcAvgHcp(sortedOpp);
+
+    // =========================================================================
+    // A. VS-Kopfzeile (Mülheim vs. Gegner) im blau-weißen Farbschema
+    // =========================================================================
+    const vsCard = el('div', 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3 sm:p-4 shadow-2xs');
+    const vsGrid = el('div', 'grid grid-cols-3 items-center gap-2 text-center');
+
+    // Links: Mülheim
+    const mulCol = el('div', 'text-left');
+    mulCol.appendChild(el('div', 'text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider', 'Mülheim'));
+    mulCol.appendChild(el('div', 'text-xs sm:text-sm font-extrabold text-blue-700 dark:text-sky-400 truncate', mulShort));
+    const mulScoreText = muelheimResult?.score ? `+${muelheimResult.score} ü. CR` : '-';
+    mulCol.appendChild(el('div', 'text-xs sm:text-sm font-bold text-slate-900 dark:text-white font-mono mt-0.5', mulScoreText));
+    mulCol.appendChild(el('div', 'text-[10px] text-slate-500 dark:text-slate-400 mt-0.5', `${muelheimResult?.points || '-'} Pkt • Ø HCP ${mulAvgHcp}`));
+    vsGrid.appendChild(mulCol);
+
+    // Mitte: VS Badge & Schlag-Differenz
+    const centerCol = el('div', 'flex flex-col items-center justify-center');
+    centerCol.appendChild(el('span', 'text-[10px] font-extrabold text-slate-400 uppercase tracking-widest', 'VS'));
+    let diffLabel = '-';
+    let diffBadgeCls = 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border ';
+    if (diffScore !== null) {
+        if (diffScore < 0) {
+            diffLabel = `Mülheim ${diffScore.toFixed(1)}`;
+            diffBadgeCls += 'bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-sky-200 border-blue-200 dark:border-blue-800';
+        } else if (diffScore > 0) {
+            diffLabel = `Mülheim +${diffScore.toFixed(1)}`;
+            diffBadgeCls += 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+        } else {
+            diffLabel = 'Gleichstand (0.0)';
+            diffBadgeCls += 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-400 border-blue-200 dark:border-blue-800';
+        }
+    }
+    const diffBadge = el('span', `${diffBadgeCls} font-mono mt-1 text-center`, diffLabel);
+    centerCol.appendChild(diffBadge);
+    vsGrid.appendChild(centerCol);
+
+    // Rechts: Gegner
+    const oppCol = el('div', 'text-right');
+    oppCol.appendChild(el('div', 'text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider', 'Gegner'));
+    oppCol.appendChild(el('div', 'text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate', oppShort));
+    const oppScoreText = oppResult?.score ? `+${oppResult.score} ü. CR` : '-';
+    oppCol.appendChild(el('div', 'text-xs sm:text-sm font-bold text-slate-900 dark:text-white font-mono mt-0.5', oppScoreText));
+    oppCol.appendChild(el('div', 'text-[10px] text-slate-500 dark:text-slate-400 mt-0.5', `${oppResult?.points || '-'} Pkt • Ø HCP ${oppAvgHcp}`));
+    vsGrid.appendChild(oppCol);
+
+    vsCard.appendChild(vsGrid);
+    container.appendChild(vsCard);
+
+    // =========================================================================
+    // B. Team-Splits & Streich-Puffer Card (Top 5 gewertet)
+    // =========================================================================
+    const hasScores5 = sortedMul.slice(0, 5).every(p => p.scores && p.scores.length >= 21) &&
+                       sortedOpp.slice(0, 5).every(p => p.scores && p.scores.length >= 21);
+
+    const splitsCard = el('div', 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3 shadow-2xs');
+    const splitsHeader = el('div', 'flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-1.5 mb-2');
+    splitsHeader.appendChild(el('span', 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200', '📊 Team-Splits (Top 5 gewertet)'));
+    splitsHeader.appendChild(el('span', 'text-[10px] text-slate-400', `${mulShort} vs. ${oppShort}`));
+    splitsCard.appendChild(splitsHeader);
+
+    const splitsTable = el('div', 'space-y-1.5 text-xs');
+
+    function makeSplitRow(label, valMul, valOpp) {
+        const row = el('div', 'flex items-center justify-between py-1 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/40');
+        const left = el('span', 'font-mono font-bold text-blue-700 dark:text-sky-400 text-xs w-16 text-left', String(valMul));
+
+        const midDiv = el('div', 'text-center flex-1');
+        midDiv.appendChild(el('span', 'text-[11px] text-slate-600 dark:text-slate-300 font-medium', label));
+        const numMul = parseFloat(String(valMul).replace('+', ''));
+        const numOpp = parseFloat(String(valOpp).replace('+', ''));
+        if (!isNaN(numMul) && !isNaN(numOpp)) {
+            const diffNum = numMul - numOpp;
+            const diffSign = diffNum < 0 ? `${diffNum.toFixed(0)}` : `+${diffNum.toFixed(0)}`;
+            const diffClass = diffNum < 0 ? 'text-blue-700 dark:text-sky-400 font-bold' : 'text-slate-500 font-medium';
+            midDiv.appendChild(el('span', `text-[10px] ml-1.5 ${diffClass} font-mono`, `(${diffSign})`));
+        }
+
+        const right = el('span', 'font-mono font-bold text-slate-800 dark:text-slate-200 text-xs w-16 text-right', String(valOpp));
+        row.appendChild(left);
+        row.appendChild(midDiv);
+        row.appendChild(right);
+        return row;
+    }
+
+    if (hasScores5) {
+        const mulOut = sortedMul.slice(0, 5).reduce((sum, p) => sum + (p.scores[9] || 0), 0);
+        const oppOut = sortedOpp.slice(0, 5).reduce((sum, p) => sum + (p.scores[9] || 0), 0);
+        splitsTable.appendChild(makeSplitRow('Front 9 (Out)', mulOut, oppOut));
+
+        const mulIn = sortedMul.slice(0, 5).reduce((sum, p) => sum + (p.scores[19] || 0), 0);
+        const oppIn = sortedOpp.slice(0, 5).reduce((sum, p) => sum + (p.scores[19] || 0), 0);
+        splitsTable.appendChild(makeSplitRow('Back 9 (In)', mulIn, oppIn));
+    }
+
+    // Streich-Puffer: Abstand zwischen Platz 5 und Streichergebnis Platz 6
+    if (sortedMul.length >= 6 && sortedOpp.length >= 6) {
+        const mulBuf = Math.max(0, (parseFloat(sortedMul[5].plus_cr) || 0) - (parseFloat(sortedMul[4].plus_cr) || 0));
+        const oppBuf = Math.max(0, (parseFloat(sortedOpp[5].plus_cr) || 0) - (parseFloat(sortedOpp[4].plus_cr) || 0));
+        splitsTable.appendChild(makeSplitRow('Streich-Puffer (P5 - P6)', `+${mulBuf.toFixed(1)}`, `+${oppBuf.toFixed(1)}`));
+    }
+
+    splitsCard.appendChild(splitsTable);
+    container.appendChild(splitsCard);
+
+    // =========================================================================
+    // C. Positions-Duelle (#1 bis #6)
+    // =========================================================================
+    const duellHeader = el('div', 'flex items-center justify-between pt-1');
+    duellHeader.appendChild(el('span', 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200', '⚔️ Positions-Duelle (#1 bis #6)'));
+    duellHeader.appendChild(el('span', 'text-[10px] text-slate-400', 'Tippen für Scorekarten'));
+    container.appendChild(duellHeader);
+
+    const maxRows = Math.min(6, Math.max(sortedMul.length, sortedOpp.length));
+    for (let i = 0; i < maxRows; i++) {
+        const pMul = sortedMul[i];
+        const pOpp = sortedOpp[i];
+        const isStreich = (i === 5);
+
+        const cardCls = isStreich
+            ? 'bg-slate-50/70 dark:bg-slate-900/40 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-2.5 opacity-80'
+            : 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 shadow-2xs';
+
+        const rowCard = el('div', cardCls);
+
+        // Header der Positionszeile
+        const topRow = el('div', 'flex items-center justify-between text-[11px] text-slate-400 font-bold mb-1.5 pb-1 border-b border-slate-100 dark:border-slate-700/60');
+        topRow.appendChild(el('span', 'text-blue-700 dark:text-sky-400 font-bold', `${mulShort} #${i + 1}`));
+
+        // Differenz in der Mitte
+        let diffText = '=';
+        let diffCls = 'text-slate-500 font-mono';
+        if (pMul && pOpp) {
+            const mulVal = parseFloat(pMul.plus_cr);
+            const oppVal = parseFloat(pOpp.plus_cr);
+            if (!isNaN(mulVal) && !isNaN(oppVal)) {
+                const diff = mulVal - oppVal;
+                if (diff < 0) {
+                    diffText = `${diff.toFixed(1)}`;
+                    diffCls = 'text-blue-700 dark:text-sky-400 font-bold font-mono';
+                } else if (diff > 0) {
+                    diffText = `+${diff.toFixed(1)}`;
+                    diffCls = 'text-slate-600 dark:text-slate-300 font-medium font-mono';
+                } else {
+                    diffText = 'AS (=)';
+                }
+            }
+        }
+        const badgeCenter = el('div', 'flex items-center gap-1');
+        if (isStreich) {
+            badgeCenter.appendChild(el('span', 'text-[9px] px-1.5 py-0.2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded font-bold uppercase', 'Streicher'));
+        }
+        badgeCenter.appendChild(el('span', `${diffCls} px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-900/60 text-[10px]`, diffText));
+        topRow.appendChild(badgeCenter);
+
+        topRow.appendChild(el('span', 'text-slate-600 dark:text-slate-300 font-bold text-right', `${oppShort} #${i + 1}`));
+        rowCard.appendChild(topRow);
+
+        // Spieler-Inhalte (2 Spalten: Links Mülheim, Rechts Gegner)
+        const playersGrid = el('div', 'grid grid-cols-2 gap-2 text-xs');
+
+        // Spieler Mülheim
+        const pMulBox = el('div', 'text-left');
+        if (pMul) {
+            const mulName = `${pMul.name || ''} ${pMul.familyname || ''}`.trim() || 'Spieler';
+            pMulBox.appendChild(el('div', 'font-bold text-slate-900 dark:text-white truncate', mulName));
+            const scoreDetail = el('div', 'text-[11px] font-mono text-blue-700 dark:text-sky-400 font-extrabold');
+            scoreDetail.textContent = pMul.plus_cr ? `+${pMul.plus_cr} ü. CR` : '-';
+            pMulBox.appendChild(scoreDetail);
+            pMulBox.appendChild(el('div', 'text-[10px] text-slate-500 font-mono', `Brutto: ${pMul.erg_brutto || '-'} • HCP ${pMul.hcp || '-'}`));
+        } else {
+            pMulBox.appendChild(el('span', 'text-slate-400 text-xs italic', 'Kein Spieler'));
+        }
+        playersGrid.appendChild(pMulBox);
+
+        // Spieler Gegner
+        const pOppBox = el('div', 'text-right');
+        if (pOpp) {
+            const oppName = `${pOpp.name || ''} ${pOpp.familyname || ''}`.trim() || 'Spieler';
+            pOppBox.appendChild(el('div', 'font-bold text-slate-900 dark:text-white truncate', oppName));
+            const scoreDetail = el('div', 'text-[11px] font-mono text-slate-700 dark:text-slate-300 font-bold');
+            scoreDetail.textContent = pOpp.plus_cr ? `+${pOpp.plus_cr} ü. CR` : '-';
+            pOppBox.appendChild(scoreDetail);
+            pOppBox.appendChild(el('div', 'text-[10px] text-slate-500 font-mono', `Brutto: ${pOpp.erg_brutto || '-'} • HCP ${pOpp.hcp || '-'}`));
+        } else {
+            pOppBox.appendChild(el('span', 'text-slate-400 text-xs italic', 'Kein Spieler'));
+        }
+        playersGrid.appendChild(pOppBox);
+
+        rowCard.appendChild(playersGrid);
+
+        // Ausklappbare Scorekarten für beide Spieler im Duell
+        const hasScorecards = (pMul && pMul.pars && pMul.pars.length >= 21) || (pOpp && pOpp.pars && pOpp.pars.length >= 21);
+        if (hasScorecards) {
+            const duellDetails = el('details', 'group mt-2 border-t border-slate-100 dark:border-slate-700/60 pt-1.5');
+            const summary = el('summary', 'cursor-pointer text-[10px] font-semibold text-blue-700 dark:text-sky-400 hover:text-blue-800 flex items-center justify-between select-none list-none py-0.5');
+            summary.appendChild(el('span', '', 'Scorekarten dieses Duells anzeigen'));
+            summary.appendChild(el('span', 'transition-transform group-open:rotate-180 text-xs', '▾'));
+            duellDetails.appendChild(summary);
+
+            const cardWrapper = el('div', 'space-y-2 mt-1.5');
+            if (pMul && pMul.pars && pMul.pars.length >= 21 && pMul.scores && pMul.scores.length >= 21) {
+                const wrapM = el('div');
+                wrapM.appendChild(el('div', 'text-[10px] font-bold text-blue-700 dark:text-sky-400 mb-0.5', `Scorekarte: ${pMul.name} ${pMul.familyname} (${mulShort})`));
+                wrapM.appendChild(renderScorecardTables(pMul.pars, pMul.scores));
+                cardWrapper.appendChild(wrapM);
+            }
+            if (pOpp && pOpp.pars && pOpp.pars.length >= 21 && pOpp.scores && pOpp.scores.length >= 21) {
+                const wrapO = el('div');
+                wrapO.appendChild(el('div', 'text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-0.5', `Scorekarte: ${pOpp.name} ${pOpp.familyname} (${oppShort})`));
+                wrapO.appendChild(renderScorecardTables(pOpp.pars, pOpp.scores));
+                cardWrapper.appendChild(wrapO);
+            }
+            duellDetails.appendChild(cardWrapper);
+            rowCard.appendChild(duellDetails);
+        }
+
+        container.appendChild(rowCard);
     }
 }
 
@@ -2031,6 +2549,9 @@ function init() {
     document.getElementById('detailModal')?.addEventListener('click', closeModalOnBackdrop);
     document.getElementById('tabBtnTeams')?.addEventListener('click', () => switchModalTab('teams'));
     document.getElementById('tabBtnPlayers')?.addEventListener('click', () => switchModalTab('players'));
+
+    document.getElementById('btnViewSolo')?.addEventListener('click', () => setModalViewMode('solo'));
+    document.getElementById('btnViewCompare')?.addEventListener('click', () => setModalViewMode('compare'));
 
     document.getElementById('toggleAllBtn')?.addEventListener('click', toggleAllTableMatchdays);
 
@@ -2120,6 +2641,17 @@ def parse_args(args: list[str] | None = None):
         "--local",
         action="store_true",
         help="Nur lokale Ausführung: Aktualisiert HTML, PWA und app.js lokal ohne GitHub Pages Deployment",
+    )
+    parser.add_argument(
+        "--skip-unchanged",
+        action="store_true",
+        help="Überspringt das Neuschreiben der Dateien im --local-Modus, wenn die eingebetteten Daten in index.html unverändert sind",
+    )
+    parser.add_argument(
+        "--scrape-years",
+        nargs="+",
+        default=None,
+        help="Bestimmte Jahre scrapen (z. B. --scrape-years 2026). Standard: alle Jahre 2024-2027",
     )
     return parser.parse_args(args)
 
@@ -2389,6 +2921,33 @@ def compute_data_hash(data: Any) -> str:
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
+def extract_dataset_hash_from_html(filepath: Path | str) -> str | None:
+    """
+    Liest den eingebetteten JSON-Datensatz (#golf-data) aus einer bestehenden HTML-Datei
+    und berechnet dessen SHA-256-Hash (z. B. für GitHub Actions ohne .last_deploy_hash).
+    """
+    path = Path(filepath)
+    if not path.exists():
+        return None
+    try:
+        content = path.read_text(encoding="utf-8")
+        marker = '<script id="golf-data" type="application/json">'
+        start = content.find(marker)
+        if start == -1:
+            return None
+        start += len(marker)
+        end = content.find("</script>", start)
+        if end == -1:
+            return None
+        raw_json = content[start:end].strip().replace("<\\/", "</")
+        if not raw_json:
+            return None
+        return compute_data_hash(json.loads(raw_json))
+    except Exception as e:
+        logger.warning(f"Konnte Daten-Hash aus {path} nicht lesen: {e}")
+        return None
+
+
 def deploy_to_github(
     html_path: Path | str = "ergebnisse.html",
     token: str = GITHUB_TOKEN,
@@ -2555,6 +3114,9 @@ def main():
     args = parse_args()
     force_deploy = bool(getattr(args, "force", False) or "--force" in sys.argv)
     is_local = bool(getattr(args, "local", False) or "--local" in sys.argv)
+    skip_unchanged = bool(
+        getattr(args, "skip_unchanged", False) or "--skip-unchanged" in sys.argv
+    )
 
     scraper = GVNRWScraper()
 
@@ -2573,11 +3135,22 @@ def main():
             logger.warning(f"Konnte .last_deploy_hash nicht lesen: {e}")
 
     json_path = Path("data_muelheim.json")
-    print("\n[+] Lade vollständigen Datensatz (2024 - 2027) für Mülheim 1 & 2...")
+    scrape_years = getattr(args, "scrape_years", None)
+    years_to_scrape = scrape_years if scrape_years else ["2024", "2025", "2026", "2027"]
+    print(f"\n[+] Lade Datensatz für Jahre ({', '.join(years_to_scrape)}) für Mülheim 1 & 2...")
     try:
-        dataset = scraper.fetch_complete_muelheim_dataset(
-            years=["2024", "2025", "2026", "2027"]
+        scraped_data = scraper.fetch_complete_muelheim_dataset(
+            years=years_to_scrape
         )
+        if scrape_years and json_path.exists():
+            try:
+                existing_data = json.loads(json_path.read_text(encoding="utf-8"))
+                existing_data.update(scraped_data)
+                dataset = existing_data
+            except Exception:
+                dataset = scraped_data
+        else:
+            dataset = scraped_data
     except Exception as e:
         if is_local and json_path.exists():
             logger.warning(f"Konnte Live-Daten nicht laden ({e}), verwende bestehende data_muelheim.json...")
@@ -2595,12 +3168,18 @@ def main():
         return
 
     new_hash = compute_data_hash(dataset)
+    if last_deploy_hash is None:
+        last_deploy_hash = extract_dataset_hash_from_html("index.html")
     data_changed = (last_deploy_hash is None or last_deploy_hash != new_hash)
-    html_exists = Path("ergebnisse.html").exists()
+    index_exists = Path("index.html").exists()
+    html_exists = index_exists and Path("ergebnisse.html").exists()
 
     # 1. JSON Export & PWA / HTML Generierung
-    # Wird ausgeführt bei Datenänderung, wenn HTML fehlt, oder bei --force / --local
-    should_update_files = data_changed or not html_exists or force_deploy or is_local
+    # Bei --skip-unchanged (z. B. GitHub Actions Cron) nur schreiben, wenn Daten sich geändert haben oder index.html fehlt
+    if skip_unchanged:
+        should_update_files = data_changed or not index_exists or force_deploy
+    else:
+        should_update_files = data_changed or not html_exists or force_deploy or is_local
 
     if should_update_files:
         with open(json_path, "w", encoding="utf-8") as f:
@@ -2611,14 +3190,16 @@ def main():
         print("[+] PWA-Assets bereitgestellt (app.js, manifest.json, sw.js, icon-192.png, icon-512.png)")
 
         current_time_str = datetime.now().strftime("%d.%m.%Y, %H:%M Uhr")
-        html_path = "ergebnisse.html"
+        index_path = Path("index.html")
         scraper.generate_interactive_mobile_html(
-            dataset, filepath=html_path, timestamp=current_time_str
+            dataset, filepath=index_path, timestamp=current_time_str
         )
-        print(f"[+] 'ergebnisse.html' (Tailwind CSS & PWA) generiert mit Zeitstempel: {current_time_str}")
-
-        scraper.generate_interactive_mobile_html(
-            dataset, filepath="mobile_view.html", timestamp=current_time_str
+        html_bytes = index_path.read_bytes()
+        Path("ergebnisse.html").write_bytes(html_bytes)
+        Path("mobile_view.html").write_bytes(html_bytes)
+        print(
+            f"[+] 'index.html' (sowie 'ergebnisse.html' & 'mobile_view.html') "
+            f"generiert mit Zeitstempel: {current_time_str}"
         )
     else:
         print(f"[i] Ligadaten unverändert (Hash: {new_hash[:10]}). Bestehende HTML-Dateien werden verwendet.")
@@ -2651,14 +3232,17 @@ def main():
                     if "mülheim" in tr["team_name"].lower() and tr.get("points"):
                         print(f"      Mülheim Score: {tr['score']} | Punkte: {tr['points']} (Tagestranging: #{tr['rank']})")
 
-    print(f"\n[+] Fertig! 'ergebnisse.html' liegt im aktuellen Verzeichnis.")
+    print(f"\n[+] Fertig! 'index.html' und 'ergebnisse.html' liegen im aktuellen Verzeichnis.")
 
     # 3. Deployment auf GitHub Pages
     github_result = None
 
     if is_local:
         print("\n[+] Lokaler Modus aktiv (--local): GitHub Pages Deployment übersprungen.")
-        print("[+] Lokale Web-App aktualisiert: ergebnisse.html & app.js")
+        if should_update_files:
+            print("[+] Lokale Web-App aktualisiert: index.html, ergebnisse.html & app.js")
+        else:
+            print("[i] Lokale Web-App unverändert gelassen (--skip-unchanged).")
     elif data_changed or force_deploy:
         if force_deploy and not data_changed:
             print("\n[+] Option --force aktiv: GitHub Pages Deployment wird trotz unveränderter Daten erzwungen.")
@@ -2666,7 +3250,7 @@ def main():
             print("\n[+] Neue Daten vorhanden: Starte automatisches GitHub Pages Deployment...")
 
         try:
-            github_result = deploy_to_github(html_path="ergebnisse.html")
+            github_result = deploy_to_github(html_path="index.html")
             if github_result:
                 try:
                     hash_file.write_text(new_hash, encoding="utf-8")
@@ -2682,7 +3266,7 @@ def main():
     # 4. Ausgabe der Live-URL
     print("\n" + "=" * 68)
     if is_local:
-        local_path = Path("ergebnisse.html").resolve()
+        local_path = Path("index.html").resolve()
         print("🌐 LOKALE DATEI:")
         print(f"  * Browser-Pfad: file:///{local_path}")
         print(f"  * Remote-URL:   https://{GITHUB_USER}.github.io/{GITHUB_REPO}/ (nicht aktualisiert)")

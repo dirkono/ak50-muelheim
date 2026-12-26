@@ -14,6 +14,8 @@ permissions:
 jobs:
   scrape-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      TZ: Europe/Berlin
     steps:
       - name: Repository laden
         uses: actions/checkout@v4
@@ -24,10 +26,15 @@ jobs:
           python-version: '3.11'
 
       - name: Pakete installieren
-        run: pip install requests beautifulsoup4
+        run: pip install -r requirements.txt
 
       - name: Scraper ausführen
-        run: python scraper.py --local
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python scraper.py --local --force
+          else
+            python scraper.py --local --skip-unchanged
+          fi
 
       - name: Änderungen prüfen und veröffentlichen
         run: |
