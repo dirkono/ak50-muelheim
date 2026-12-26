@@ -2,6 +2,15 @@ name: Golf-Scraper Auto-Update
 
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Welche Saisons sollen abgerufen werden?'
+        required: true
+        default: '2027'
+        type: choice
+        options:
+          - '2027'
+          - 'alle'
   schedule:
     # Wöchentlicher Check: jeden Montag 08:00 Uhr MESZ (06:00 UTC)
     - cron: '0 6 * * 1'
@@ -36,7 +45,11 @@ jobs:
       - name: Scraper ausführen
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            python scraper.py --local --force
+            if [ "${{ inputs.scope }}" = "alle" ]; then
+              python scraper.py --local --force
+            else
+              python scraper.py --local --force --scrape-years 2027
+            fi
           else
             python scraper.py --local --skip-unchanged --scrape-years 2027
           fi
