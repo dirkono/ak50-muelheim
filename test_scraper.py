@@ -22,6 +22,7 @@ from scraper import (
     generate_app_js,
     deploy_to_github,
     compute_data_hash,
+    extract_dataset_from_html,
     extract_dataset_hash_from_html,
     parse_args,
     main,
@@ -539,6 +540,35 @@ class TestGVNRWScraper(unittest.TestCase):
                     (Path(tmpdir) / "index.html").read_bytes(),
                     (Path(tmpdir) / "ergebnisse.html").read_bytes(),
                 )
+
+                # 3. --scrape-years 2027 ohne data_muelheim.json muss 2026 aus index.html erhalten
+                data_json = Path(tmpdir) / "data_muelheim.json"
+                if data_json.exists():
+                    data_json.unlink()
+                scraped_2027 = {
+                    "2027": {
+                        "1": {
+                            "group_name": "Liga 2.A",
+                            "teams": [{"rank": "1", "club": "Mülheim an der Ruhr 1", "points": "5", "avg_cr": "55.0"}],
+                            "matchdays_details": {
+                                "1. Spieltag": {
+                                    "day_name": "1. Spieltag",
+                                    "date": "2027-04-24",
+                                    "venue": "im Royal St. Barbara's",
+                                    "team_results": [],
+                                    "players": [],
+                                }
+                            },
+                        }
+                    }
+                }
+                with patch("sys.argv", ["scraper.py", "--local", "--skip-unchanged", "--scrape-years", "2027"]), \
+                     patch.object(GVNRWScraper, "fetch_complete_muelheim_dataset", return_value=scraped_2027):
+                    main()
+                merged = extract_dataset_from_html(Path(tmpdir) / "index.html")
+                self.assertIsNotNone(merged)
+                self.assertIn("2026", merged)
+                self.assertIn("2027", merged)
             finally:
                 os.chdir(orig_cwd)
 

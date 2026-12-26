@@ -2921,10 +2921,10 @@ def compute_data_hash(data: Any) -> str:
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
-def extract_dataset_hash_from_html(filepath: Path | str) -> str | None:
+def extract_dataset_from_html(filepath: Path | str) -> dict[str, Any] | None:
     """
     Liest den eingebetteten JSON-Datensatz (#golf-data) aus einer bestehenden HTML-Datei
-    und berechnet dessen SHA-256-Hash (z. B. für GitHub Actions ohne .last_deploy_hash).
+    aus (z. B. als Merge-Basis für --scrape-years in GitHub Actions ohne data_muelheim.json).
     """
     path = Path(filepath)
     if not path.exists():
@@ -2942,10 +2942,20 @@ def extract_dataset_hash_from_html(filepath: Path | str) -> str | None:
         raw_json = content[start:end].strip().replace("<\\/", "</")
         if not raw_json:
             return None
-        return compute_data_hash(json.loads(raw_json))
+        data = json.loads(raw_json)
+        return data if isinstance(data, dict) else None
     except Exception as e:
-        logger.warning(f"Konnte Daten-Hash aus {path} nicht lesen: {e}")
+        logger.warning(f"Konnte Datensatz aus {path} nicht lesen: {e}")
         return None
+
+
+def extract_dataset_hash_from_html(filepath: Path | str) -> str | None:
+    """
+    Liest den eingebetteten JSON-Datensatz (#golf-data) aus einer bestehenden HTML-Datei
+    und berechnet dessen SHA-256-Hash (z. B. für GitHub Actions ohne .last_deploy_hash).
+    """
+    data = extract_dataset_from_html(filepath)
+    return compute_data_hash(data) if data is not None else None
 
 
 def deploy_to_github(
@@ -3142,12 +3152,21 @@ def main():
         scraped_data = scraper.fetch_complete_muelheim_dataset(
             years=years_to_scrape
         )
-        if scrape_years and json_path.exists():
-            try:
-                existing_data = json.loads(json_path.read_text(encoding="utf-8"))
+        if scrape_years:
+            existing_data: dict[str, Any] | None = None
+            if json_path.exists():
+                try:
+                    loaded = json.loads(json_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        existing_data = loaded
+                except Exception:
+                    existing_data = None
+            if existing_data is None:
+                existing_data = extract_dataset_from_html("index.html")
+            if existing_data is not None:
                 existing_data.update(scraped_data)
                 dataset = existing_data
-            except Exception:
+            else:
                 dataset = scraped_data
         else:
             dataset = scraped_data
@@ -3155,6 +3174,13 @@ def main():
         if is_local and json_path.exists():
             logger.warning(f"Konnte Live-Daten nicht laden ({e}), verwende bestehende data_muelheim.json...")
             dataset = json.loads(json_path.read_text(encoding="utf-8"))
+        elif is_local:
+            fallback_html_data = extract_dataset_from_html("index.html")
+            if fallback_html_data is not None:
+                logger.warning(f"Konnte Live-Daten nicht laden ({e}), verwende bestehende index.html...")
+                dataset = fallback_html_data
+            else:
+                raise
         else:
             raise
 

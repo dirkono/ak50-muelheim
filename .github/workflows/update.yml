@@ -3,10 +3,15 @@ name: Golf-Scraper Auto-Update
 on:
   workflow_dispatch:
   schedule:
-    # 1. Reguläre Samstags-Spieltage (6): April–September, 12:00 bis 22:55 Uhr MESZ (10-20 UTC) alle 5 Minuten
-    - cron: '*/5 10-20 * 4-9 6'
-    # 2. Sonntage (0) & Feiertags-Wochentage (Mo=1, Do=4, Fr=5): April–September, 12:00 bis 22:30 Uhr MESZ alle 30 Minuten
-    - cron: '*/30 10-20 * 4-9 0,1,4,5'
+    # Wöchentlicher Check: jeden Montag 08:00 Uhr MESZ (06:00 UTC)
+    - cron: '0 6 * * 1'
+    # Spieltage 2027: 14:00 bis 21:45 Uhr MESZ (12-19 UTC) alle 15 Minuten
+    - cron: '*/15 12-19 24 4 *'  # 24.04.2027
+    - cron: '*/15 12-19 8 5 *'   # 08.05.2027
+    - cron: '*/15 12-19 29 5 *'  # 29.05.2027
+    - cron: '*/15 12-19 12 6 *'  # 12.06.2027
+    - cron: '*/15 12-19 14 8 *'  # 14.08.2027
+    - cron: '*/15 12-19 11 9 *'  # 11.09.2027
 
 permissions:
   contents: write
@@ -33,7 +38,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             python scraper.py --local --force
           else
-            python scraper.py --local --skip-unchanged
+            python scraper.py --local --skip-unchanged --scrape-years 2027
           fi
 
       - name: Änderungen prüfen und veröffentlichen
