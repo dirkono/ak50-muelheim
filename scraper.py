@@ -123,6 +123,21 @@ DEFAULT_BACKOFF_SECONDS = 0.5
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
+def sanitize_field(val: Any, max_length: int = MAX_STRING_LENGTH) -> str:
+    """
+    Bereinigt Rohfelder für die JSON-Speicherung (Priorität 3):
+    Entfernt potenziell gefährliche Steuer-/Markup-Zeichen (<, >, {, })
+    und begrenzt Strings auf max_length Zeichen (ohne HTML-Doppel-Escaping,
+    da das Frontend ausschließlich textContent verwendet).
+    """
+    if val is None:
+        return ""
+    s = str(val).strip()
+    for char in ("<", ">", "{", "}"):
+        s = s.replace(char, "")
+    return s[:max_length]
+
+
 def sanitize_text(val: Any, max_length: int = MAX_STRING_LENGTH) -> str:
     """
     Strikte Validierung und Bereinigung von Texten (Priorität 3):
@@ -132,11 +147,7 @@ def sanitize_text(val: Any, max_length: int = MAX_STRING_LENGTH) -> str:
     """
     if val is None:
         return ""
-    s = str(val).strip()
-    for char in ("<", ">", "{", "}"):
-        s = s.replace(char, "")
-    s = s[:max_length]
-    return html.escape(s, quote=True)
+    return html.escape(sanitize_field(val, max_length=max_length), quote=True)
 
 
 def sanitize_numeric(val: Any, is_float: bool = False, default: Any = "") -> int | float | str:
@@ -647,14 +658,17 @@ class GVNRWScraper:
             points = values[-3] if len(values) >= 3 else values[-1]
 
         return TeamStanding(
-            rank=rank,
-            club=club,
-            points=points,
-            team_id=str(team_id),
-            matchdays=matchdays,
-            cr_score=cr_score,
-            avg_cr=avg_cr,
-            raw_data=values,
+            rank=sanitize_field(rank, max_length=16),
+            club=sanitize_field(club),
+            points=sanitize_field(points, max_length=16),
+            team_id=sanitize_field(team_id, max_length=24),
+            matchdays={
+                sanitize_field(k, max_length=32): sanitize_field(v, max_length=40)
+                for k, v in matchdays.items()
+            },
+            cr_score=sanitize_field(cr_score, max_length=16),
+            avg_cr=sanitize_field(avg_cr, max_length=16),
+            raw_data=[sanitize_field(v, max_length=80) for v in values],
         )
 
     # -------------------------------------------------------------------------
@@ -832,17 +846,28 @@ class GVNRWScraper:
             except (ValueError, TypeError):
                 pass
 
+            raw_pars = p.get("pars") or []
+            raw_scores = p.get("scores") or []
+            clean_pars = [
+                v for v in (sanitize_numeric(x, default=None) for x in raw_pars)
+                if isinstance(v, int)
+            ]
+            clean_scores = [
+                v for v in (sanitize_numeric(x, default=None) for x in raw_scores)
+                if isinstance(v, int)
+            ]
+
             players_list.append(
                 PlayerScore(
-                    name=(p.get("name") or "").strip(),
-                    familyname=(p.get("familyname") or "").strip(),
-                    hcp=(p.get("hcp") or "").strip(),
-                    playinhcp=(p.get("playinhcp") or "").strip(),
-                    erg_brutto=clean_brutto,
-                    plus_cr=clean_plus_cr,
+                    name=sanitize_field(p.get("name")),
+                    familyname=sanitize_field(p.get("familyname")),
+                    hcp=sanitize_field(p.get("hcp"), max_length=16),
+                    playinhcp=sanitize_field(p.get("playinhcp"), max_length=16),
+                    erg_brutto=sanitize_field(clean_brutto, max_length=16),
+                    plus_cr=sanitize_field(clean_plus_cr, max_length=16),
                     is_streichergebnis=is_streich,
-                    pars=p.get("pars") or [],
-                    scores=p.get("scores") or [],
+                    pars=clean_pars,
+                    scores=clean_scores,
                 )
             )
 
@@ -1015,16 +1040,16 @@ class GVNRWScraper:
                     pass
 
             details[day_name] = MatchdayDetail(
-                day_name=day_name,
-                date=date_val,
-                venue=venue,
-                tee_info=tee,
+                day_name=sanitize_field(day_name, max_length=40),
+                date=sanitize_field(date_val, max_length=24),
+                venue=sanitize_field(venue, max_length=120),
+                tee_info=sanitize_field(tee, max_length=100),
                 team_results=team_res_list,
                 players=muelheim_players,
                 players_by_team=players_by_team,
                 is_canceled=is_canceled,
                 is_rescheduled=is_rescheduled,
-                status_note=status_note,
+                status_note=sanitize_field(status_note, max_length=100),
             )
 
         # Verknüpfung zwischen ausgefallenen und nachgeholten Spieltagen herstellen
@@ -1140,7 +1165,7 @@ class GVNRWScraper:
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://api-gateway-eu.umami.dev; form-action 'self'; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cloud.umami.is; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://api-gateway-eu.umami.dev; form-action 'self'; object-src 'none'; base-uri 'self';">
     <!-- PWA & Mobile Web App Meta-Tags -->
     <meta name="theme-color" content="#006eb7">
     <meta name="msapplication-navbutton-color" content="#006eb7">
@@ -1153,19 +1178,10 @@ class GVNRWScraper:
     <title>GV NRW - AK 50 Herren | GC Mülheim an der Ruhr</title>
     <!-- Umami Analytics (cookie-frei, defer & blocker-sicher) -->
     <script defer src="https://cloud.umami.is/script.js" data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"></script>
-    <!-- Tailwind CSS via CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Statisch vorkompiliertes Tailwind CSS (lokal gebündelt, 100% offline-fähig) -->
+    <link rel="stylesheet" href="styles.css">
     <!-- Externe Anwendungslogik & Event-Handler (ohne inline-scripts für strikte CSP) -->
     <script src="app.js" defer></script>
-    <style>
-        html {{
-            background-color: #006eb7;
-        }}
-        body {{
-            padding-bottom: env(safe-area-inset-bottom, 2.5rem);
-            -webkit-tap-highlight-color: transparent;
-        }}
-    </style>
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-full font-sans antialiased pb-10">
 
@@ -4250,12 +4266,13 @@ def generate_pwa_service_worker(output_dir: Path | str = ".") -> Path:
     sw_code = """// Service Worker für GC Mülheim AK 50 PWA
 // Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v7';
+const CACHE_NAME = 'gcmh-ak50-v8';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
     './ergebnisse.html',
     './app.js',
+    './styles.css',
     './manifest.json',
     './icon-192.png',
     './icon-512.png'
@@ -4442,6 +4459,10 @@ def deploy_to_github(
         "icon-192.png": base_dir / "icon-192.png",
         "icon-512.png": base_dir / "icon-512.png",
     }
+    for optional_asset in ("styles.css", "robots.txt"):
+        asset_path = base_dir / optional_asset
+        if asset_path.exists():
+            upload_map[optional_asset] = asset_path
 
     headers = {
         "Authorization": f"Bearer {token}",

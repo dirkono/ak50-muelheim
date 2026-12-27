@@ -27,6 +27,7 @@ from scraper import (
     parse_args,
     main,
     load_env,
+    sanitize_field,
     sanitize_text,
     sanitize_numeric,
     sanitize_url,
@@ -363,14 +364,17 @@ class TestGVNRWScraper(unittest.TestCase):
             )
             self.assertTrue(out_file.exists())
             html = out_file.read_text(encoding="utf-8")
-            self.assertIn("cdn.tailwindcss.com", html)
+            self.assertIn('<link rel="stylesheet" href="styles.css">', html)
+            self.assertNotIn("cdn.tailwindcss.com", html)
+            self.assertNotIn("unsafe-inline", html)
             self.assertIn("Letztes Update:", html)
             self.assertIn(custom_time, html)
 
             # CSP & External Script Checks
             self.assertIn("Content-Security-Policy", html)
             self.assertIn('<meta name="robots" content="noindex, nofollow">', html)
-            self.assertIn("script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is;", html)
+            self.assertIn("script-src 'self' https://cloud.umami.is;", html)
+            self.assertIn("style-src 'self';", html)
             self.assertIn("https://cloud.umami.is/script.js", html)
             self.assertIn('data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"', html)
             self.assertIn("connect-src 'self' https://cloud.umami.is", html)
@@ -462,6 +466,7 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("networkResponse.type === 'basic'", sw_code)
             self.assertIn("caches.open", sw_code)
             self.assertIn("app.js", sw_code)
+            self.assertIn("styles.css", sw_code)
             self.assertIn("manifest.json", sw_code)
             self.assertIn("icon-192.png", sw_code)
             self.assertIn("icon-512.png", sw_code)
@@ -713,6 +718,52 @@ class TestGVNRWScraper(unittest.TestCase):
                 load_env()
                 self.assertEqual(os.environ.get("TEST_ENV_VAR"), "sample_token_abc")
                 self.assertEqual(os.environ.get("TEST_ENV_QUOTED"), "xyz123")
+
+    def test_sanitize_field(self):
+        # Strips <, >, {, } without HTML double-escaping & (frontend uses textContent)
+        raw = "<script>alert('xss')</script> Golf&more {test}"
+        sanitized = sanitize_field(raw)
+        self.assertNotIn("<", sanitized)
+        self.assertNotIn(">", sanitized)
+        self.assertNotIn("{", sanitized)
+        self.assertNotIn("}", sanitized)
+        self.assertIn("Golf&more", sanitized)
+        self.assertNotIn("&amp;", sanitized)
+
+        # Truncates to max length
+        long_str = "A" * 120
+        self.assertEqual(len(sanitize_field(long_str, max_length=80)), 80)
+
+    def test_wired_sanitizers_in_parsers(self):
+        # Verify _map_row_to_standing sanitizes club/rank/points
+        standing = self.scraper._map_row_to_standing(
+            ["1", "<img src=x>Golf&more {1}", "14"],
+            ["Platz", "Club", "Gesamt-Punkte"],
+        )
+        self.assertNotIn("<", standing.club)
+        self.assertNotIn(">", standing.club)
+        self.assertNotIn("{", standing.club)
+        self.assertNotIn("}", standing.club)
+        self.assertIn("Golf&more", standing.club)
+
+        # Verify _process_player_scores sanitizes player names and numeric pars/scores
+        players = self.scraper._process_player_scores([
+            {
+                "name": "<b>Max</b>",
+                "familyname": "{Mustermann}",
+                "hcp": "5.4",
+                "playinhcp": "6",
+                "erg_brutto": "78",
+                "plusCR": "6.1",
+                "pars": ["4", "bad", "5"],
+                "scores": ["4", "5", "invalid"],
+            }
+        ])
+        self.assertEqual(len(players), 1)
+        self.assertEqual(players[0].name, "bMax/b")
+        self.assertEqual(players[0].familyname, "Mustermann")
+        self.assertEqual(players[0].pars, [4, 5])
+        self.assertEqual(players[0].scores, [4, 5])
 
     def test_sanitize_text(self):
         # Strips <, >, {, } and escapes quotes/ampersand
