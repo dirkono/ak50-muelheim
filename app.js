@@ -93,6 +93,129 @@ function getShortTeamName(name) {
         .trim();
 }
 
+function parseScoreOverCr(val) {
+    if (val === null || val === undefined) return null;
+    const cleaned = String(val).replace(/[()]/g, '').trim().replace(',', '.');
+    if (!cleaned || !/^[+-]?\d+(\.\d+)?$/.test(cleaned)) return null;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : null;
+}
+
+function formatStrokeDiff(diff) {
+    const absVal = Math.abs(diff);
+    const rounded = Math.round(absVal * 10) / 10;
+    const numStr = rounded.toFixed(1).replace('.', ',');
+    return `${numStr} ${rounded === 1 ? 'Schlag' : 'Schläge'}`;
+}
+
+function isNonCountingStatus(p) {
+    if (!p) return true;
+    const rawCr = (p.plus_cr !== undefined && p.plus_cr !== null && p.plus_cr !== '') ? p.plus_cr : p.cr_diff;
+    const rawBrutto = (p.erg_brutto !== undefined && p.erg_brutto !== null && p.erg_brutto !== '') ? p.erg_brutto : p.brutto;
+    const statusPattern = /^(dns|dq|nr|wd|disq\.?|n\.?a\.?|-|—)$/i;
+    if (rawCr !== undefined && rawCr !== null && statusPattern.test(String(rawCr).trim())) return true;
+    if (rawBrutto !== undefined && rawBrutto !== null && statusPattern.test(String(rawBrutto).trim())) return true;
+    return parseScoreOverCr(rawCr) === null;
+}
+
+function getStreicherIndex(players) {
+    if (!Array.isArray(players) || players.length <= 5) return -1;
+
+    const invalidIndices = [];
+    let maxVal = -Infinity;
+    let maxIndices = [];
+
+    players.forEach((p, idx) => {
+        const rawCr = (p && p.plus_cr !== undefined && p.plus_cr !== null && p.plus_cr !== '') ? p.plus_cr : p?.cr_diff;
+        const val = isNonCountingStatus(p) ? null : parseScoreOverCr(rawCr);
+        if (val === null) {
+            invalidIndices.push(idx);
+        } else if (val > maxVal) {
+            maxVal = val;
+            maxIndices = [idx];
+        } else if (val === maxVal) {
+            maxIndices.push(idx);
+        }
+    });
+
+    // Ungültige Werte (DNS/DQ/NR) zählen als schlechtestes Ergebnis; genau einen als Streicher markieren
+    const candidates = invalidIndices.length > 0 ? invalidIndices : maxIndices;
+    if (candidates.length === 0) return -1;
+    if (candidates.length === 1) return candidates[0];
+
+    const flagged = candidates.filter(idx => !!(players[idx]?.is_streichergebnis || players[idx]?.is_cutoff));
+    if (flagged.length > 0) return flagged[flagged.length - 1];
+    return candidates[candidates.length - 1];
+}
+
+function computeMatchdayRankGap(d) {
+    if (!d || !Array.isArray(d.team_results) || d.team_results.length < 2) return null;
+    if (d.is_canceled && !d.linked_rescheduled_day) return null;
+
+    const scored = d.team_results
+        .map((r, idx) => {
+            const scoreVal = parseScoreOverCr(r?.score);
+            const rankNum = parseInt(r?.rank, 10);
+            return {
+                team_name: r?.team_name || '',
+                scoreVal,
+                rank: Number.isFinite(rankNum) && rankNum > 0 ? rankNum : null,
+                origIdx: idx,
+            };
+        })
+        .filter(item => item.scoreVal !== null);
+
+    if (scored.length < 2) return null;
+
+    scored.sort((a, b) => {
+        if (a.rank !== null && b.rank !== null && a.rank !== b.rank) return a.rank - b.rank;
+        if (a.scoreVal !== b.scoreVal) return a.scoreVal - b.scoreVal;
+        return a.origIdx - b.origIdx;
+    });
+
+    const myIdx = scored.findIndex(item => item.team_name.toLowerCase().includes('mülheim'));
+    if (myIdx === -1) return null;
+
+    const myEntry = scored[myIdx];
+
+    if (myIdx === 0) {
+        const second = scored[1];
+        const diff = second.scoreVal - myEntry.scoreVal;
+        const oppShort = getShortTeamName(second.team_name);
+        if (Math.abs(diff) < 0.05) {
+            return {
+                isLeader: true,
+                isTied: true,
+                text: `🏆 Tagesführung (Schlaggleich mit ${oppShort})`,
+            };
+        }
+        return {
+            isLeader: true,
+            isTied: false,
+            text: `🏆 Tagesführung (+${formatStrokeDiff(diff)} vor ${oppShort})`,
+        };
+    }
+
+    const ahead = scored[myIdx - 1];
+    const aheadRank = ahead.rank !== null ? ahead.rank : myIdx;
+    const aheadShort = getShortTeamName(ahead.team_name);
+    const diff = myEntry.scoreVal - ahead.scoreVal;
+
+    if (Math.abs(diff) < 0.05) {
+        return {
+            isLeader: false,
+            isTied: true,
+            text: `▲ Schlaggleich mit Platz ${aheadRank} (${aheadShort})`,
+        };
+    }
+
+    return {
+        isLeader: false,
+        isTied: false,
+        text: `▲ ${formatStrokeDiff(diff)} bis Platz ${aheadRank} (${aheadShort})`,
+    };
+}
+
 // 4. UI-Hilfsfunktionen & Sharing
 function showToast(message, icon = '📋') {
     const toast = document.getElementById('toastNotification');
@@ -517,6 +640,16 @@ function renderView() {
             bottomRow.appendChild(el('span', 'text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1 font-medium', 'Details ➜'));
             card.appendChild(bottomRow);
 
+            const gapInfo = computeMatchdayRankGap(d);
+            if (gapInfo) {
+                const gapCls = gapInfo.isLeader
+                    ? 'mt-2 px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60 truncate'
+                    : 'mt-2 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100/90 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 truncate';
+                const gapLine = el('div', gapCls, gapInfo.text);
+                gapLine.title = gapInfo.text;
+                card.appendChild(gapLine);
+            }
+
             matchdaysGrid.appendChild(card);
         });
     }
@@ -587,6 +720,21 @@ function openMatchdayModal(dayKey) {
 }
 
 function renderModalTeams(d) {
+    const gapBanner = document.getElementById('modalRankGapBanner');
+    if (gapBanner) {
+        const gapInfo = computeMatchdayRankGap(d);
+        gapBanner.replaceChildren();
+        if (gapInfo) {
+            const boxCls = gapInfo.isLeader
+                ? 'px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60 flex items-center justify-between gap-2'
+                : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2';
+            gapBanner.appendChild(el('div', boxCls, gapInfo.text));
+            gapBanner.classList.remove('hidden');
+        } else {
+            gapBanner.classList.add('hidden');
+        }
+    }
+
     const teamBody = document.getElementById('modalTeamResultsBody');
     if (!teamBody) return;
     teamBody.replaceChildren();
@@ -839,23 +987,25 @@ function renderModalPlayers(d, teamName) {
         return;
     }
 
-    players.forEach(p => {
-        const isStreich = !!(p.is_streichergebnis || p.is_cutoff);
+    const streicherIdx = getStreicherIndex(players);
+
+    players.forEach((p, pIdx) => {
+        const isStreich = (pIdx === streicherIdx);
         const cardBg = isStreich
-            ? 'bg-slate-50/70 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700 opacity-75'
+            ? 'bg-slate-50/75 dark:bg-slate-800/40 border-dashed border-slate-300 dark:border-slate-700 opacity-75'
             : 'bg-white dark:bg-slate-800/90 border-slate-200 dark:border-slate-700 shadow-2xs';
 
         const card = el('div', `${cardBg} p-3 rounded-xl border`);
-        const headerRow = el('div', 'flex justify-between items-start');
+        const headerRow = el('div', 'flex justify-between items-start gap-2');
 
-        const leftDiv = el('div');
-        const nameRow = el('div', 'font-bold text-xs sm:text-sm text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap');
+        const leftDiv = el('div', 'min-w-0');
+        const nameRow = el('div', `font-bold text-xs sm:text-sm ${isStreich ? 'text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'} flex items-center gap-1.5 flex-wrap`);
         const firstName = p.name || '';
         const lastName = p.familyname || '';
         const fullName = p.player_name || `${firstName} ${lastName}`.trim() || 'Spieler';
         nameRow.appendChild(el('span', '', fullName));
         if (isStreich) {
-            nameRow.appendChild(el('span', 'text-[10px] px-1.5 py-0.2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 rounded-sm font-semibold', 'Streichergebnis'));
+            nameRow.appendChild(el('span', 'text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded font-semibold uppercase tracking-wide', 'Streicher'));
         }
         leftDiv.appendChild(nameRow);
 
@@ -869,17 +1019,26 @@ function renderModalPlayers(d, teamName) {
         leftDiv.appendChild(hcpRow);
         headerRow.appendChild(leftDiv);
 
-        const rightDiv = el('div', 'text-right');
+        const rightDiv = el('div', 'text-right shrink-0');
         const rawPlusCr = (p.plus_cr !== undefined && p.plus_cr !== null && p.plus_cr !== '') ? p.plus_cr : p.cr_diff;
+        const parsedCr = parseScoreOverCr(rawPlusCr);
         let plusCrText = '-';
-        if (rawPlusCr !== undefined && rawPlusCr !== null && rawPlusCr !== '') {
-            const num = parseFloat(rawPlusCr);
-            plusCrText = (!isNaN(num) && num > 0 ? '+' + rawPlusCr : String(rawPlusCr)) + ' ü. CR';
+        if (parsedCr !== null) {
+            const cleanCrStr = String(rawPlusCr).replace(/[()]/g, '').trim();
+            plusCrText = (parsedCr > 0 && !cleanCrStr.startsWith('+') ? '+' + cleanCrStr : cleanCrStr) + ' ü. CR';
+        } else if (rawPlusCr !== undefined && rawPlusCr !== null && String(rawPlusCr).trim() !== '') {
+            plusCrText = String(rawPlusCr).trim();
         }
-        rightDiv.appendChild(el('div', 'text-xs sm:text-sm font-extrabold text-blue-700 dark:text-sky-400 font-mono', plusCrText));
+        const plusCrCls = isStreich
+            ? 'text-xs sm:text-sm font-bold text-slate-400 dark:text-slate-500 font-mono line-through decoration-slate-400/80'
+            : 'text-xs sm:text-sm font-extrabold text-blue-700 dark:text-sky-400 font-mono';
+        rightDiv.appendChild(el('div', plusCrCls, plusCrText));
 
         const bruttoScore = p.erg_brutto || p.brutto || '-';
-        rightDiv.appendChild(el('div', 'text-[11px] text-slate-500 font-mono', `Brutto: ${bruttoScore}`));
+        const bruttoCls = isStreich
+            ? 'text-[11px] text-slate-400 dark:text-slate-500 font-mono line-through'
+            : 'text-[11px] text-slate-500 font-mono';
+        rightDiv.appendChild(el('div', bruttoCls, `Brutto: ${bruttoScore}`));
         headerRow.appendChild(rightDiv);
 
         card.appendChild(headerRow);
@@ -934,9 +1093,25 @@ function renderModalComparison(d, oppTeamName) {
         return;
     }
 
-    // Sortiere beide Kader nach plus_cr aufsteigend (niedrigste zuerst = Position #1 bis #6)
-    const sortedMul = [...mulPlayers].sort((a, b) => (parseFloat(a.plus_cr) || 999) - (parseFloat(b.plus_cr) || 999));
-    const sortedOpp = [...oppPlayers].sort((a, b) => (parseFloat(a.plus_cr) || 999) - (parseFloat(b.plus_cr) || 999));
+    // Sortiere beide Kader nach plus_cr aufsteigend (niedrigste zuerst = Position #1 bis #6; DNS/DQ/NR ans Ende)
+    function sortPlayersByCr(list) {
+        const streichIdx = getStreicherIndex(list);
+        return list
+            .map((p, idx) => ({
+                player: p,
+                val: isNonCountingStatus(p) ? Infinity : (parseScoreOverCr(p.plus_cr) ?? Infinity),
+                isStreich: idx === streichIdx,
+                idx,
+            }))
+            .sort((a, b) => {
+                if (a.isStreich !== b.isStreich) return a.isStreich ? 1 : -1;
+                if (a.val !== b.val) return a.val - b.val;
+                return a.idx - b.idx;
+            })
+            .map(entry => entry.player);
+    }
+    const sortedMul = sortPlayersByCr(mulPlayers);
+    const sortedOpp = sortPlayersByCr(oppPlayers);
 
     const mulName = muelheimResult?.team_name || 'GC Mülheim';
     const mulShort = getShortTeamName(mulName);
@@ -1049,11 +1224,17 @@ function renderModalComparison(d, oppTeamName) {
         splitsTable.appendChild(makeSplitRow('Back 9 (In)', mulIn, oppIn));
     }
 
-    // Streich-Puffer: Abstand zwischen Platz 5 und Streichergebnis Platz 6
+    // Streich-Puffer: Abstand zwischen Platz 5 und Streichergebnis Platz 6 (nur bei numerischen Werten)
     if (sortedMul.length >= 6 && sortedOpp.length >= 6) {
-        const mulBuf = Math.max(0, (parseFloat(sortedMul[5].plus_cr) || 0) - (parseFloat(sortedMul[4].plus_cr) || 0));
-        const oppBuf = Math.max(0, (parseFloat(sortedOpp[5].plus_cr) || 0) - (parseFloat(sortedOpp[4].plus_cr) || 0));
-        splitsTable.appendChild(makeSplitRow('Streich-Puffer (P5 - P6)', `+${mulBuf.toFixed(1)}`, `+${oppBuf.toFixed(1)}`));
+        const mulP5 = parseScoreOverCr(sortedMul[4]?.plus_cr);
+        const mulP6 = parseScoreOverCr(sortedMul[5]?.plus_cr);
+        const oppP5 = parseScoreOverCr(sortedOpp[4]?.plus_cr);
+        const oppP6 = parseScoreOverCr(sortedOpp[5]?.plus_cr);
+        if (mulP5 !== null && mulP6 !== null && oppP5 !== null && oppP6 !== null) {
+            const mulBuf = Math.max(0, mulP6 - mulP5);
+            const oppBuf = Math.max(0, oppP6 - oppP5);
+            splitsTable.appendChild(makeSplitRow('Streich-Puffer (P5 - P6)', `+${mulBuf.toFixed(1)}`, `+${oppBuf.toFixed(1)}`));
+        }
     }
 
     splitsCard.appendChild(splitsTable);
@@ -1087,9 +1268,9 @@ function renderModalComparison(d, oppTeamName) {
         let diffText = '=';
         let diffCls = 'text-slate-500 font-mono';
         if (pMul && pOpp) {
-            const mulVal = parseFloat(pMul.plus_cr);
-            const oppVal = parseFloat(pOpp.plus_cr);
-            if (!isNaN(mulVal) && !isNaN(oppVal)) {
+            const mulVal = parseScoreOverCr(pMul.plus_cr);
+            const oppVal = parseScoreOverCr(pOpp.plus_cr);
+            if (mulVal !== null && oppVal !== null) {
                 const diff = mulVal - oppVal;
                 if (diff < 0) {
                     diffText = `${diff.toFixed(1)}`;
@@ -1100,6 +1281,8 @@ function renderModalComparison(d, oppTeamName) {
                 } else {
                     diffText = 'AS (=)';
                 }
+            } else {
+                diffText = '-';
             }
         }
         const badgeCenter = el('div', 'flex items-center gap-1');
@@ -1119,11 +1302,12 @@ function renderModalComparison(d, oppTeamName) {
         const pMulBox = el('div', 'text-left');
         if (pMul) {
             const mulName = `${pMul.name || ''} ${pMul.familyname || ''}`.trim() || 'Spieler';
-            pMulBox.appendChild(el('div', 'font-bold text-slate-900 dark:text-white truncate', mulName));
-            const scoreDetail = el('div', 'text-[11px] font-mono text-blue-700 dark:text-sky-400 font-extrabold');
-            scoreDetail.textContent = pMul.plus_cr ? `+${pMul.plus_cr} ü. CR` : '-';
+            pMulBox.appendChild(el('div', `font-bold ${isStreich ? 'text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'} truncate`, mulName));
+            const mulNum = parseScoreOverCr(pMul.plus_cr);
+            const scoreDetail = el('div', `text-[11px] font-mono ${isStreich ? 'text-slate-400 dark:text-slate-500 line-through font-bold' : 'text-blue-700 dark:text-sky-400 font-extrabold'}`);
+            scoreDetail.textContent = mulNum !== null ? `${mulNum > 0 ? '+' : ''}${pMul.plus_cr} ü. CR` : (pMul.plus_cr || '-');
             pMulBox.appendChild(scoreDetail);
-            pMulBox.appendChild(el('div', 'text-[10px] text-slate-500 font-mono', `Brutto: ${pMul.erg_brutto || '-'} • HCP ${pMul.hcp || '-'}`));
+            pMulBox.appendChild(el('div', `text-[10px] text-slate-500 font-mono${isStreich ? ' line-through' : ''}`, `Brutto: ${pMul.erg_brutto || '-'} • HCP ${pMul.hcp || '-'}`));
         } else {
             pMulBox.appendChild(el('span', 'text-slate-400 text-xs italic', 'Kein Spieler'));
         }
@@ -1133,11 +1317,12 @@ function renderModalComparison(d, oppTeamName) {
         const pOppBox = el('div', 'text-right');
         if (pOpp) {
             const oppName = `${pOpp.name || ''} ${pOpp.familyname || ''}`.trim() || 'Spieler';
-            pOppBox.appendChild(el('div', 'font-bold text-slate-900 dark:text-white truncate', oppName));
-            const scoreDetail = el('div', 'text-[11px] font-mono text-slate-700 dark:text-slate-300 font-bold');
-            scoreDetail.textContent = pOpp.plus_cr ? `+${pOpp.plus_cr} ü. CR` : '-';
+            pOppBox.appendChild(el('div', `font-bold ${isStreich ? 'text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white'} truncate`, oppName));
+            const oppNum = parseScoreOverCr(pOpp.plus_cr);
+            const scoreDetail = el('div', `text-[11px] font-mono ${isStreich ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-700 dark:text-slate-300'} font-bold`);
+            scoreDetail.textContent = oppNum !== null ? `${oppNum > 0 ? '+' : ''}${pOpp.plus_cr} ü. CR` : (pOpp.plus_cr || '-');
             pOppBox.appendChild(scoreDetail);
-            pOppBox.appendChild(el('div', 'text-[10px] text-slate-500 font-mono', `Brutto: ${pOpp.erg_brutto || '-'} • HCP ${pOpp.hcp || '-'}`));
+            pOppBox.appendChild(el('div', `text-[10px] text-slate-500 font-mono${isStreich ? ' line-through' : ''}`, `Brutto: ${pOpp.erg_brutto || '-'} • HCP ${pOpp.hcp || '-'}`));
         } else {
             pOppBox.appendChild(el('span', 'text-slate-400 text-xs italic', 'Kein Spieler'));
         }
