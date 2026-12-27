@@ -1231,13 +1231,16 @@ class GVNRWScraper:
             </div>
         </div>
 
-        <!-- Main Navigation Tabs: Liga & Spieltage vs. Spieler-Ranking -->
-        <div class="grid grid-cols-2 gap-1.5 p-1 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 mb-2.5 shadow-2xs" id="mainTabBar">
-            <button id="mainTabLiga" type="button" class="py-2 px-2.5 text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer">
+        <!-- Main Navigation Tabs: Liga & Spieltage vs. Spieler-Ranking vs. Rechner -->
+        <div class="grid grid-cols-3 gap-1 p-1 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 mb-2.5 shadow-2xs" id="mainTabBar">
+            <button id="mainTabLiga" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer truncate">
                 🏆 Liga &amp; Spieltage
             </button>
-            <button id="mainTabMvp" type="button" class="py-2 px-2.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer">
+            <button id="mainTabMvp" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer truncate">
                 ⭐ Spieler-Ranking
+            </button>
+            <button id="mainTabCalc" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer truncate">
+                🧮 Rechner
             </button>
         </div>
 
@@ -1352,6 +1355,57 @@ class GVNRWScraper:
                 <div class="px-3 py-2 bg-slate-50 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-700/60 text-[10px] text-slate-500 dark:text-slate-400">
                     Sortiert nach Ø &gt; CR (niedrigster Wert = Platz 1). Wertung: Top 5 pro Spieltag (ab 6 Startern wird 1 Streicher abgezogen); DNS/DQ/NR werden ausgeschlossen.
                 </div>
+            </div>
+        </div>
+
+        <!-- View 3: Tabellen-Rechner (Was-wäre-wenn Simulator) -->
+        <div id="calcViewSection" class="hidden space-y-2.5">
+            <!-- Rechner Header & Reset -->
+            <div class="bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <h2 id="calcTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">🧮 Tabellen-Rechner</h2>
+                        <p id="calcSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">GC Mülheim 1 • Saison 2026</p>
+                    </div>
+                    <button id="calcResetBtn" type="button" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 active:scale-95 transition-all cursor-pointer">
+                        <span>↺</span>
+                        <span>Zurücksetzen</span>
+                    </button>
+                </div>
+                <div id="calcModeNotice" class="hidden"></div>
+            </div>
+
+            <!-- Projizierte Endtabelle (Live-Vorschau) -->
+            <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-2xs">
+                <div class="px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Projizierte Endtabelle</span>
+                    <span id="calcPointsRuleBadge" class="text-[10px] font-semibold text-blue-700 dark:text-sky-400">6–1 Punkte</span>
+                </div>
+                <div id="calcTableWrapper" class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-100 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-200 dark:border-slate-700">
+                            <tr>
+                                <th class="py-2 px-2 text-center w-14">Rang</th>
+                                <th class="py-2 px-2">Club</th>
+                                <th class="py-2 px-2 text-right">Ist</th>
+                                <th class="py-2 px-2 text-right">+ Sim</th>
+                                <th class="py-2 px-2 text-right">Gesamt</th>
+                            </tr>
+                        </thead>
+                        <tbody id="calcTableBody" class="divide-y divide-slate-100 dark:divide-slate-700/60">
+                            <!-- Dynamisch generiert -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="calcEmptyState" class="hidden p-6 text-center"></div>
+                <div class="px-3 py-2 bg-slate-50 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-700/60 text-[10px] text-slate-500 dark:text-slate-400">
+                    Tie-Breaker: Bei Punktgleichheit entscheiden die Schläge über CR (niedrigerer aktueller Ø &gt; CR liegt vorn).
+                </div>
+            </div>
+
+            <!-- Spieltags-Eingaben (Auto-Tausch Dropdowns) -->
+            <div id="calcMatchdaysContainer" class="space-y-2.5">
+                <!-- Dynamisch generiert -->
             </div>
         </div>
 
@@ -1600,6 +1654,7 @@ let currentTeam = urlParams.get('team') || localStorage.getItem('gvnrw_team') ||
 let currentMainTab = 'liga';
 let currentMvpScope = currentYear;
 let mvpMinAppsPref = true;
+const calcSimState = {};
 let currentModalTab = 'teams';
 let currentModalDayKey = null;
 let currentModalTeamName = null;
@@ -2003,29 +2058,456 @@ function updateMvpScopeButtons() {
 }
 
 function switchMainTab(tabName) {
-    currentMainTab = tabName === 'mvp' ? 'mvp' : 'liga';
+    currentMainTab = (tabName === 'mvp' || tabName === 'calc') ? tabName : 'liga';
     const isLiga = currentMainTab === 'liga';
+    const isMvp = currentMainTab === 'mvp';
+    const isCalc = currentMainTab === 'calc';
     const btnLiga = document.getElementById('mainTabLiga');
     const btnMvp = document.getElementById('mainTabMvp');
+    const btnCalc = document.getElementById('mainTabCalc');
     const secLiga = document.getElementById('ligaViewSection');
     const secMvp = document.getElementById('mvpViewSection');
+    const secCalc = document.getElementById('calcViewSection');
 
-    if (btnLiga) {
-        btnLiga.className = isLiga
-            ? 'py-2 px-2.5 text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
-            : 'py-2 px-2.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer';
-    }
-    if (btnMvp) {
-        btnMvp.className = !isLiga
-            ? 'py-2 px-2.5 text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
-            : 'py-2 px-2.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer';
-    }
+    const activeCls = 'py-2 px-1.5 text-[11px] sm:text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer truncate';
+    const inactiveCls = 'py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer truncate';
+
+    if (btnLiga) btnLiga.className = isLiga ? activeCls : inactiveCls;
+    if (btnMvp) btnMvp.className = isMvp ? activeCls : inactiveCls;
+    if (btnCalc) btnCalc.className = isCalc ? activeCls : inactiveCls;
+
     if (secLiga) secLiga.classList.toggle('hidden', !isLiga);
-    if (secMvp) secMvp.classList.toggle('hidden', isLiga);
+    if (secMvp) secMvp.classList.toggle('hidden', !isMvp);
+    if (secCalc) secCalc.classList.toggle('hidden', !isCalc);
 
-    if (!isLiga) {
-        renderMvpView();
+    if (isMvp) renderMvpView();
+    if (isCalc) renderCalcView();
+}
+
+// =============================================================================
+// 5b. Tabellen-Rechner / Was-wäre-wenn Simulator
+// =============================================================================
+
+function getCalcStateKey(year, teamKey) {
+    return `${year}::${teamKey}`;
+}
+
+function pointsForRank(rank, teamCount) {
+    if (!Number.isInteger(rank) || rank < 1 || rank > teamCount) return 0;
+    return teamCount - rank + 1;
+}
+
+function buildCalculatorContext(groupData) {
+    if (!groupData || !Array.isArray(groupData.teams) || groupData.teams.length === 0) {
+        return null;
     }
+
+    const teams = groupData.teams;
+    const teamCount = teams.length;
+    const mdDetails = groupData.matchdays_details || {};
+
+    const orderedDays = Object.keys(mdDetails)
+        .filter(k => {
+            const d = mdDetails[k];
+            if (!d) return false;
+            // Verlinkte ausgefallene Tage nicht doppelt zählen
+            if (d.is_canceled && d.linked_rescheduled_day && mdDetails[d.linked_rescheduled_day]) return false;
+            if (d.is_canceled && !d.linked_rescheduled_day) return false;
+            // Spielfreie Spieltage (z. B. 5er-Liga 1. Spieltag 2027) ausklammern
+            if ((d.venue || '').toLowerCase().includes('spielfrei')) return false;
+            return true;
+        })
+        .sort((a, b) => {
+            const dateA = mdDetails[a].date || '';
+            const dateB = mdDetails[b].date || '';
+            if (dateA && dateB && dateA !== dateB) return dateA.localeCompare(dateB);
+            const idxA = (groupData.headers || []).indexOf(a);
+            const idxB = (groupData.headers || []).indexOf(b);
+            if (idxA >= 0 && idxB >= 0) return idxA - idxB;
+            return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0);
+        });
+
+    const playedDays = [];
+    const openDays = [];
+
+    orderedDays.forEach(dayKey => {
+        const d = mdDetails[dayKey];
+        const hasScores = Array.isArray(d.team_results) && d.team_results.some(
+            tr => parseScoreOverCr(tr?.points) !== null || parseScoreOverCr(tr?.score) !== null
+        );
+        if (hasScores) playedDays.push(dayKey);
+        else openDays.push(dayKey);
+    });
+
+    const isCompletedSeason = openDays.length === 0 && playedDays.length > 0;
+    const simDays = isCompletedSeason ? [playedDays[playedDays.length - 1]] : openDays;
+
+    // Bei abgeschlossener Saison: Punkte des letzten Spieltags vom Ist-Stand abziehen (Basis = vorletzter Spieltag)
+    const lastDayPtsByClub = {};
+    const defaultAssignments = {};
+
+    if (isCompletedSeason) {
+        const lastKey = simDays[0];
+        const lastDay = mdDetails[lastKey];
+        const lastAssign = {};
+        const sortedTr = [...(lastDay.team_results || [])].sort((a, b) => {
+            const ra = parseInt(a?.rank, 10);
+            const rb = parseInt(b?.rank, 10);
+            if (Number.isFinite(ra) && Number.isFinite(rb) && ra !== rb) return ra - rb;
+            const pa = parseScoreOverCr(a?.points) ?? -1;
+            const pb = parseScoreOverCr(b?.points) ?? -1;
+            return pb - pa;
+        });
+
+        // Eindeutige Initial-Plätze 1..N vergeben
+        const usedRanks = new Set();
+        sortedTr.forEach((tr, idx) => {
+            const club = tr.team_name;
+            const pts = parseScoreOverCr(tr.points) ?? 0;
+            lastDayPtsByClub[club] = pts;
+            let r = parseInt(tr.rank, 10);
+            if (!Number.isInteger(r) || r < 1 || r > teamCount || usedRanks.has(r)) {
+                r = 1;
+                while (usedRanks.has(r) && r <= teamCount) r += 1;
+            }
+            if (r <= teamCount) {
+                usedRanks.add(r);
+                lastAssign[club] = r;
+            }
+        });
+        defaultAssignments[lastKey] = lastAssign;
+    } else {
+        simDays.forEach(dayKey => {
+            const emptyAssign = {};
+            teams.forEach(t => {
+                emptyAssign[t.club] = null;
+            });
+            defaultAssignments[dayKey] = emptyAssign;
+        });
+    }
+
+    const baseTeams = teams.map((t, idx) => {
+        const realPoints = parseScoreOverCr(t.points) ?? 0;
+        const avgCr = parseScoreOverCr(t.avg_cr);
+        const realRankNum = parseInt(t.rank, 10);
+        const realRank = Number.isFinite(realRankNum) && realRankNum > 0 ? realRankNum : (idx + 1);
+        const subtract = isCompletedSeason ? (lastDayPtsByClub[t.club] ?? 0) : 0;
+        const basePoints = Math.max(0, realPoints - subtract);
+        return {
+            club: t.club,
+            realRank,
+            realPoints,
+            basePoints,
+            avgCr,
+            origIdx: idx,
+        };
+    });
+
+    return {
+        groupName: groupData.group_name || 'Gruppe',
+        teamCount,
+        isCompletedSeason,
+        simDays,
+        mdDetails,
+        baseTeams,
+        defaultAssignments,
+    };
+}
+
+function getOrInitCalcAssignments(stateKey, ctx) {
+    if (!calcSimState[stateKey]) {
+        const clone = {};
+        Object.entries(ctx.defaultAssignments).forEach(([dayKey, map]) => {
+            clone[dayKey] = { ...map };
+        });
+        calcSimState[stateKey] = clone;
+    }
+    return calcSimState[stateKey];
+}
+
+function applyCalcRankChange(assignmentsForDay, clubName, newRank) {
+    const updated = { ...assignmentsForDay };
+    const normalizedNew = (newRank === null || newRank === '' || newRank === undefined)
+        ? null
+        : parseInt(newRank, 10);
+    const oldRank = updated[clubName] ?? null;
+
+    if (normalizedNew === null || !Number.isInteger(normalizedNew)) {
+        updated[clubName] = null;
+        return updated;
+    }
+
+    if (oldRank === normalizedNew) {
+        return updated;
+    }
+
+    // Auto-Tausch bei Doppelbelegung: anderes Team mit demselben Platz übernimmt den alten Platz
+    const conflictingClub = Object.keys(updated).find(
+        c => c !== clubName && updated[c] === normalizedNew
+    );
+
+    updated[clubName] = normalizedNew;
+    if (conflictingClub) {
+        updated[conflictingClub] = oldRank;
+    }
+
+    return updated;
+}
+
+function computeProjectedStandings(ctx, assignments) {
+    const rows = ctx.baseTeams.map(t => {
+        let simPoints = 0;
+        ctx.simDays.forEach(dayKey => {
+            const rank = assignments[dayKey]?.[t.club] ?? null;
+            if (rank !== null) {
+                simPoints += pointsForRank(rank, ctx.teamCount);
+            }
+        });
+        return {
+            club: t.club,
+            realRank: t.realRank,
+            basePoints: t.basePoints,
+            simPoints,
+            totalPoints: t.basePoints + simPoints,
+            avgCr: t.avgCr,
+            origIdx: t.origIdx,
+        };
+    });
+
+    // Sortierung: Gesamt-Punkte absteigend, Tie-Breaker: aktueller Ø > CR aufsteigend
+    rows.sort((a, b) => {
+        if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+        const crA = a.avgCr !== null ? a.avgCr : Infinity;
+        const crB = b.avgCr !== null ? b.avgCr : Infinity;
+        if (crA !== crB) return crA - crB;
+        if (a.realRank !== b.realRank) return a.realRank - b.realRank;
+        return a.club.localeCompare(b.club, 'de');
+    });
+
+    return rows.map((r, idx) => {
+        const projectedRank = idx + 1;
+        // Positiver Wert = Aufstieg (z. B. von Platz 3 auf Platz 1 -> +2)
+        const rankDelta = r.realRank - projectedRank;
+        return {
+            ...r,
+            projectedRank,
+            rankDelta,
+        };
+    });
+}
+
+function resetCalcState() {
+    const stateKey = getCalcStateKey(currentYear, currentTeam);
+    delete calcSimState[stateKey];
+    renderCalcView();
+    showToast('Rechner auf realen Stand zurückgesetzt', '↺');
+}
+
+function renderCalcView() {
+    const subtitleEl = document.getElementById('calcSubtitle');
+    const ruleBadge = document.getElementById('calcPointsRuleBadge');
+    const noticeEl = document.getElementById('calcModeNotice');
+    const tableWrap = document.getElementById('calcTableWrapper');
+    const tableBody = document.getElementById('calcTableBody');
+    const emptyEl = document.getElementById('calcEmptyState');
+    const daysContainer = document.getElementById('calcMatchdaysContainer');
+
+    const groupData = GVNRW_DATA[currentYear]?.[currentTeam];
+    const ctx = buildCalculatorContext(groupData);
+
+    if (!ctx || ctx.simDays.length === 0) {
+        if (subtitleEl) subtitleEl.textContent = `GC Mülheim ${currentTeam} • Saison ${currentYear}`;
+        if (noticeEl) noticeEl.classList.add('hidden');
+        if (tableWrap) tableWrap.classList.add('hidden');
+        if (daysContainer) daysContainer.replaceChildren();
+        if (emptyEl) {
+            emptyEl.classList.remove('hidden');
+            emptyEl.replaceChildren();
+            emptyEl.appendChild(el('div', 'text-2xl mb-1.5', '🧮'));
+            emptyEl.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', 'Keine Spieltage zum Simulieren verfügbar'));
+            emptyEl.appendChild(el('p', 'text-xs text-slate-500 dark:text-slate-400', `Für GC Mülheim ${currentTeam} (${currentYear}) sind keine spielbaren Termine hinterlegt.`));
+        }
+        return;
+    }
+
+    const stateKey = getCalcStateKey(currentYear, currentTeam);
+    const assignments = getOrInitCalcAssignments(stateKey, ctx);
+    const projected = computeProjectedStandings(ctx, assignments);
+
+    if (subtitleEl) {
+        subtitleEl.textContent = `GC Mülheim ${currentTeam} • ${ctx.groupName} (${currentYear})`;
+    }
+    if (ruleBadge) {
+        ruleBadge.textContent = `${ctx.teamCount}er-Liga (${ctx.teamCount}–1 Pkt)`;
+    }
+
+    if (noticeEl) {
+        noticeEl.replaceChildren();
+        noticeEl.classList.remove('hidden');
+        if (ctx.isCompletedSeason) {
+            const lastDayObj = ctx.mdDetails[ctx.simDays[0]];
+            const lastDayLabel = lastDayObj?.day_name || ctx.simDays[0];
+            const box = el('div', 'px-2.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/60 text-[11px] text-blue-900 dark:text-sky-200');
+            box.textContent = `ℹ️ Saison ${currentYear} ist bereits beendet – Was-wäre-wenn-Modus für den letzten Spieltag (${lastDayLabel}). Basis („Ist“) sind die Punkte nach dem vorletzten Spieltag.`;
+            noticeEl.appendChild(box);
+        } else {
+            const box = el('div', 'px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300');
+            box.textContent = `📅 ${ctx.simDays.length} offene ${ctx.simDays.length === 1 ? 'Spieltag' : 'Spieltage'} (${ctx.teamCount} Pkt für Platz 1 … 1 Pkt für Platz ${ctx.teamCount}). Doppelte Plätze werden automatisch getauscht.`;
+            noticeEl.appendChild(box);
+        }
+    }
+
+    // 1. Live-Vorschau der projizierten Endtabelle rendern
+    if (tableWrap) tableWrap.classList.remove('hidden');
+    if (emptyEl) emptyEl.classList.add('hidden');
+    if (tableBody) {
+        tableBody.replaceChildren();
+        projected.forEach((row, idx) => {
+            const isMuelheim = (row.club || '').toLowerCase().includes('mülheim');
+            const rowBg = isMuelheim
+                ? 'bg-blue-50/90 dark:bg-blue-950/60 font-bold border-l-4 border-blue-600'
+                : (idx % 2 === 0 ? 'bg-white dark:bg-slate-800' : 'bg-slate-50/75 dark:bg-slate-800/40');
+
+            const tr = el('tr', `${rowBg} transition-colors`);
+
+            // Rang + Positionswechsel-Badge
+            const tdRank = el('td', 'py-2 px-2 text-center align-middle whitespace-nowrap');
+            const rankWrap = el('div', 'inline-flex items-center justify-center gap-1');
+            let rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
+            if (row.projectedRank === 1) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300';
+            else if (row.projectedRank === 2) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-800 border border-slate-300';
+            else if (row.projectedRank === 3) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300';
+            rankWrap.appendChild(el('span', rankCls, String(row.projectedRank)));
+
+            if (row.rankDelta > 0) {
+                rankWrap.appendChild(el('span', 'text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 font-mono', `▲+${row.rankDelta}`));
+            } else if (row.rankDelta < 0) {
+                rankWrap.appendChild(el('span', 'text-[10px] font-extrabold text-rose-600 dark:text-rose-400 font-mono', `▼${row.rankDelta}`));
+            }
+            tdRank.appendChild(rankWrap);
+            tr.appendChild(tdRank);
+
+            // Club
+            const tdClub = el('td', 'py-2 px-2 align-middle');
+            const clubSpan = el('span', 'text-slate-900 dark:text-slate-100 flex items-center gap-1', getShortTeamName(row.club));
+            clubSpan.title = row.club;
+            if (isMuelheim) clubSpan.appendChild(el('span', 'text-xs shrink-0', '🏌️‍♂️'));
+            tdClub.appendChild(clubSpan);
+            tr.appendChild(tdClub);
+
+            // Ist
+            tr.appendChild(el('td', 'py-2 px-2 text-right font-mono text-slate-600 dark:text-slate-300 align-middle whitespace-nowrap', String(row.basePoints)));
+
+            // + Sim
+            const simText = row.simPoints > 0 ? `+${row.simPoints}` : '0';
+            const simCls = row.simPoints > 0
+                ? 'py-2 px-2 text-right font-mono font-semibold text-blue-700 dark:text-sky-400 align-middle whitespace-nowrap'
+                : 'py-2 px-2 text-right font-mono text-slate-400 dark:text-slate-500 align-middle whitespace-nowrap';
+            tr.appendChild(el('td', simCls, simText));
+
+            // Gesamt
+            tr.appendChild(el('td', 'py-2 px-2 text-right font-mono font-extrabold text-slate-900 dark:text-white align-middle whitespace-nowrap text-xs sm:text-sm', String(row.totalPoints)));
+
+            tableBody.appendChild(tr);
+        });
+    }
+
+    // 2. Spieltags-Dropdowns mit Auto-Tausch rendern
+    if (!daysContainer) return;
+    daysContainer.replaceChildren();
+
+    ctx.simDays.forEach(dayKey => {
+        const d = ctx.mdDetails[dayKey];
+        const dayAssign = assignments[dayKey] || {};
+
+        const card = el('div', 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-2xs');
+
+        const header = el('div', 'px-3 py-2 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2');
+        const headLeft = el('div', 'min-w-0');
+        const titleLine = el('div', 'flex items-center gap-1.5 flex-wrap');
+        titleLine.appendChild(el('span', 'text-xs font-extrabold text-slate-900 dark:text-white', d?.day_name || dayKey));
+        if (d?.date) {
+            titleLine.appendChild(el('span', 'text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.2 rounded', d.date));
+        }
+        headLeft.appendChild(titleLine);
+        if (d?.venue) {
+            headLeft.appendChild(el('div', 'text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5', d.venue));
+        }
+        header.appendChild(headLeft);
+
+        if (!ctx.isCompletedSeason) {
+            const anyUnset = ctx.baseTeams.some(t => dayAssign[t.club] == null);
+            const fillBtn = el('button', 'shrink-0 text-[10px] font-semibold px-2 py-1 rounded-md bg-white dark:bg-slate-700 text-blue-700 dark:text-sky-400 border border-slate-200 dark:border-slate-600 hover:bg-blue-50 dark:hover:bg-slate-600 transition-colors cursor-pointer', anyUnset ? '1–' + ctx.teamCount + ' füllen' : 'Leeren');
+            fillBtn.type = 'button';
+            fillBtn.addEventListener('click', () => {
+                const next = { ...dayAssign };
+                if (anyUnset) {
+                    const used = new Set(Object.values(next).filter(v => Number.isInteger(v)));
+                    let nextFree = 1;
+                    ctx.baseTeams.forEach(t => {
+                        if (next[t.club] == null) {
+                            while (used.has(nextFree) && nextFree <= ctx.teamCount) nextFree += 1;
+                            if (nextFree <= ctx.teamCount) {
+                                next[t.club] = nextFree;
+                                used.add(nextFree);
+                            }
+                        }
+                    });
+                } else {
+                    ctx.baseTeams.forEach(t => {
+                        next[t.club] = null;
+                    });
+                }
+                assignments[dayKey] = next;
+                renderCalcView();
+            });
+            header.appendChild(fillBtn);
+        }
+        card.appendChild(header);
+
+        const body = el('div', 'divide-y divide-slate-100 dark:divide-slate-700/60');
+        ctx.baseTeams.forEach(t => {
+            const isMuelheim = (t.club || '').toLowerCase().includes('mülheim');
+            const currentVal = dayAssign[t.club] ?? null;
+
+            const row = el('div', `px-3 py-2 flex items-center justify-between gap-2 ${isMuelheim ? 'bg-blue-50/70 dark:bg-blue-950/40' : ''}`);
+            const label = el('div', `text-xs truncate min-w-0 flex items-center gap-1 ${isMuelheim ? 'font-bold text-blue-800 dark:text-sky-300' : 'font-medium text-slate-800 dark:text-slate-200'}`);
+            label.appendChild(el('span', 'truncate', getShortTeamName(t.club)));
+            label.title = t.club;
+            if (isMuelheim) label.appendChild(el('span', 'text-xs shrink-0', '🏌️‍♂️'));
+            row.appendChild(label);
+
+            const select = el('select', 'shrink-0 min-h-[36px] text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer');
+            select.setAttribute('aria-label', `Platzierung ${t.club} am ${d?.day_name || dayKey}`);
+
+            if (!ctx.isCompletedSeason) {
+                const emptyOpt = el('option', '', '– (0 Pkt)');
+                emptyOpt.value = '';
+                if (currentVal === null) emptyOpt.selected = true;
+                select.appendChild(emptyOpt);
+            }
+
+            for (let r = 1; r <= ctx.teamCount; r++) {
+                const pts = pointsForRank(r, ctx.teamCount);
+                const opt = el('option', '', `Platz ${r} (+${pts} Pkt)`);
+                opt.value = String(r);
+                if (currentVal === r) opt.selected = true;
+                select.appendChild(opt);
+            }
+
+            select.addEventListener('change', (e) => {
+                const val = e.target.value === '' ? null : parseInt(e.target.value, 10);
+                assignments[dayKey] = applyCalcRankChange(assignments[dayKey] || {}, t.club, val);
+                renderCalcView();
+            });
+
+            row.appendChild(select);
+            body.appendChild(row);
+        });
+
+        card.appendChild(body);
+        daysContainer.appendChild(card);
+    });
 }
 
 function setMvpScope(scope) {
@@ -2452,6 +2934,7 @@ function renderView() {
     }
 
     renderMvpView();
+    renderCalcView();
 }
 
 // 6. Sicheres Modal-Rendering (Mannschaften & Spieler)
@@ -3217,6 +3700,8 @@ function init() {
 
     document.getElementById('mainTabLiga')?.addEventListener('click', () => switchMainTab('liga'));
     document.getElementById('mainTabMvp')?.addEventListener('click', () => switchMainTab('mvp'));
+    document.getElementById('mainTabCalc')?.addEventListener('click', () => switchMainTab('calc'));
+    document.getElementById('calcResetBtn')?.addEventListener('click', resetCalcState);
 
     document.getElementById('mvpScopeSelector')?.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-scope]');
