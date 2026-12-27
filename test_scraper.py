@@ -369,10 +369,12 @@ class TestGVNRWScraper(unittest.TestCase):
 
             # CSP & External Script Checks
             self.assertIn("Content-Security-Policy", html)
+            self.assertIn('<meta name="robots" content="noindex, nofollow">', html)
             self.assertIn("script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is;", html)
             self.assertIn("https://cloud.umami.is/script.js", html)
             self.assertIn('data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"', html)
             self.assertIn("connect-src 'self' https://cloud.umami.is", html)
+            self.assertIn("form-action 'self'", html)
             self.assertIn("default-src 'self'", html)
             self.assertIn("object-src 'none'", html)
             self.assertIn("base-uri 'self'", html)
@@ -453,9 +455,11 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertTrue(sw_path.exists())
             sw_code = sw_path.read_text(encoding="utf-8")
 
-            # Network-First Strategie: fetch vor caches.match
+            # Network-First Strategie & Same-Origin-Schutz
             self.assertIn("fetch(event.request)", sw_code)
             self.assertIn("caches.match(event.request)", sw_code)
+            self.assertIn("reqUrl.origin !== self.location.origin", sw_code)
+            self.assertIn("networkResponse.type === 'basic'", sw_code)
             self.assertIn("caches.open", sw_code)
             self.assertIn("app.js", sw_code)
             self.assertIn("manifest.json", sw_code)
@@ -488,6 +492,9 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("buildSeasonIcs", code)
             self.assertIn("downloadSeasonCalendar", code)
             self.assertIn("function trackEvent", code)
+            self.assertIn("sanitizeYearParam", code)
+            self.assertIn("sanitizeTeamParam", code)
+            self.assertIn("noopener,noreferrer", code)
             self.assertIn("tab-wechsel", code)
             self.assertIn("team-wechsel", code)
             self.assertIn("saison-wechsel", code)

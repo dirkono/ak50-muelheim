@@ -87,9 +87,28 @@ try {
     console.error('[App] Fehler beim Parsen von #golf-data:', err);
 }
 
+const ALLOWED_YEARS = ['2024', '2025', '2026', '2027'];
+const ALLOWED_TEAMS = ['1', '2'];
+const ALLOWED_MVP_SCOPES = [...ALLOWED_YEARS, 'all'];
+
+function sanitizeYearParam(val, fallback = '2026') {
+    const s = val == null ? '' : String(val).trim();
+    return ALLOWED_YEARS.includes(s) ? s : fallback;
+}
+
+function sanitizeTeamParam(val, fallback = '1') {
+    const s = val == null ? '' : String(val).trim();
+    return ALLOWED_TEAMS.includes(s) ? s : fallback;
+}
+
+function sanitizeMvpScope(val, fallback = '2026') {
+    const s = val == null ? '' : String(val).trim();
+    return ALLOWED_MVP_SCOPES.includes(s) ? s : fallback;
+}
+
 const urlParams = new URLSearchParams(window.location.search);
-let currentYear = urlParams.get('year') || localStorage.getItem('gvnrw_year') || '2026';
-let currentTeam = urlParams.get('team') || localStorage.getItem('gvnrw_team') || '1';
+let currentYear = sanitizeYearParam(urlParams.get('year') || localStorage.getItem('gvnrw_year'), '2026');
+let currentTeam = sanitizeTeamParam(urlParams.get('team') || localStorage.getItem('gvnrw_team'), '1');
 let currentMainTab = 'liga';
 let currentMvpScope = currentYear;
 let mvpMinAppsPref = true;
@@ -353,7 +372,7 @@ function copyShareUrl() {
 function shareViaWhatsApp() {
     const url = getShareUrl();
     const text = encodeURIComponent(`AK 50 Herren GC Mülheim ${currentTeam} (${currentYear}): ${url}`);
-    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank', 'noopener,noreferrer');
 }
 
 function shareViaEmail() {
@@ -955,13 +974,14 @@ function renderCalcView() {
 }
 
 function setMvpScope(scope) {
+    const safeScope = sanitizeMvpScope(scope, currentYear);
     const prevScope = currentMvpScope;
-    currentMvpScope = scope;
-    if (scope !== prevScope) {
-        trackEvent('saison-wechsel', { saison: scope === 'all' ? 'All-Time' : String(scope) });
+    currentMvpScope = safeScope;
+    if (safeScope !== prevScope) {
+        trackEvent('saison-wechsel', { saison: safeScope === 'all' ? 'All-Time' : String(safeScope) });
     }
-    if (scope !== 'all') {
-        setYear(scope, false);
+    if (safeScope !== 'all') {
+        setYear(safeScope, false);
     }
     updateMvpScopeButtons();
     renderView();
@@ -1293,35 +1313,37 @@ function renderNextMatchdayBanner(groupData) {
 }
 
 function setYear(year, render = true) {
+    const safeYear = sanitizeYearParam(year, currentYear);
     const prevYear = currentYear;
-    currentYear = year;
-    currentMvpScope = year;
-    localStorage.setItem('gvnrw_year', year);
+    currentYear = safeYear;
+    currentMvpScope = safeYear;
+    localStorage.setItem('gvnrw_year', safeYear);
     document.querySelectorAll('#yearSelector button').forEach(b => {
-        const isActive = b.dataset.year === year;
+        const isActive = b.dataset.year === safeYear;
         b.className = isActive
             ? 'py-1.5 text-xs font-semibold rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all text-center'
             : 'py-1.5 text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white';
     });
     updateMvpScopeButtons();
-    if (render && year !== prevYear) {
-        trackEvent('saison-wechsel', { saison: String(year) });
+    if (render && safeYear !== prevYear) {
+        trackEvent('saison-wechsel', { saison: String(safeYear) });
     }
     if (render) renderView();
 }
 
 function setTeam(team, render = true) {
+    const safeTeam = sanitizeTeamParam(team, currentTeam);
     const prevTeam = currentTeam;
-    currentTeam = team;
-    localStorage.setItem('gvnrw_team', team);
+    currentTeam = safeTeam;
+    localStorage.setItem('gvnrw_team', safeTeam);
     document.querySelectorAll('#teamSelector button').forEach(b => {
-        const isActive = b.dataset.team === team;
+        const isActive = b.dataset.team === safeTeam;
         b.className = isActive
             ? 'py-1.5 px-2.5 text-xs rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all flex items-center justify-center gap-1.5'
             : 'py-1.5 px-2.5 text-xs rounded-md text-slate-600 dark:text-slate-300 font-semibold transition-all flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white';
     });
-    if (render && team !== prevTeam) {
-        trackEvent('team-wechsel', { team: `GC Mülheim ${team}` });
+    if (render && safeTeam !== prevTeam) {
+        trackEvent('team-wechsel', { team: `GC Mülheim ${safeTeam}` });
     }
     if (render) renderView();
 }

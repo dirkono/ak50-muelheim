@@ -22,12 +22,11 @@ on:
     - cron: '*/15 12-19 14 8 *'  # 14.08.2027
     - cron: '*/15 12-19 11 9 *'  # 11.09.2027
 
-permissions:
-  contents: write
-
 jobs:
   scrape-and-deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       TZ: Europe/Berlin
     steps:
@@ -43,9 +42,12 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Scraper ausführen
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SCOPE: ${{ inputs.scope }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ "${{ inputs.scope }}" = "alle" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$INPUT_SCOPE" = "alle" ]; then
               python scraper.py --local --force
             else
               python scraper.py --local --force --scrape-years 2027

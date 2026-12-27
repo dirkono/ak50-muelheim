@@ -1139,7 +1139,8 @@ class GVNRWScraper:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://api-gateway-eu.umami.dev; object-src 'none'; base-uri 'self';">
+    <meta name="robots" content="noindex, nofollow">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://api-gateway-eu.umami.dev; form-action 'self'; object-src 'none'; base-uri 'self';">
     <!-- PWA & Mobile Web App Meta-Tags -->
     <meta name="theme-color" content="#006eb7">
     <meta name="msapplication-navbutton-color" content="#006eb7">
@@ -1664,9 +1665,28 @@ try {
     console.error('[App] Fehler beim Parsen von #golf-data:', err);
 }
 
+const ALLOWED_YEARS = ['2024', '2025', '2026', '2027'];
+const ALLOWED_TEAMS = ['1', '2'];
+const ALLOWED_MVP_SCOPES = [...ALLOWED_YEARS, 'all'];
+
+function sanitizeYearParam(val, fallback = '2026') {
+    const s = val == null ? '' : String(val).trim();
+    return ALLOWED_YEARS.includes(s) ? s : fallback;
+}
+
+function sanitizeTeamParam(val, fallback = '1') {
+    const s = val == null ? '' : String(val).trim();
+    return ALLOWED_TEAMS.includes(s) ? s : fallback;
+}
+
+function sanitizeMvpScope(val, fallback = '2026') {
+    const s = val == null ? '' : String(val).trim();
+    return ALLOWED_MVP_SCOPES.includes(s) ? s : fallback;
+}
+
 const urlParams = new URLSearchParams(window.location.search);
-let currentYear = urlParams.get('year') || localStorage.getItem('gvnrw_year') || '2026';
-let currentTeam = urlParams.get('team') || localStorage.getItem('gvnrw_team') || '1';
+let currentYear = sanitizeYearParam(urlParams.get('year') || localStorage.getItem('gvnrw_year'), '2026');
+let currentTeam = sanitizeTeamParam(urlParams.get('team') || localStorage.getItem('gvnrw_team'), '1');
 let currentMainTab = 'liga';
 let currentMvpScope = currentYear;
 let mvpMinAppsPref = true;
@@ -1930,7 +1950,7 @@ function copyShareUrl() {
 function shareViaWhatsApp() {
     const url = getShareUrl();
     const text = encodeURIComponent(`AK 50 Herren GC Mülheim ${currentTeam} (${currentYear}): ${url}`);
-    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank', 'noopener,noreferrer');
 }
 
 function shareViaEmail() {
@@ -2532,13 +2552,14 @@ function renderCalcView() {
 }
 
 function setMvpScope(scope) {
+    const safeScope = sanitizeMvpScope(scope, currentYear);
     const prevScope = currentMvpScope;
-    currentMvpScope = scope;
-    if (scope !== prevScope) {
-        trackEvent('saison-wechsel', { saison: scope === 'all' ? 'All-Time' : String(scope) });
+    currentMvpScope = safeScope;
+    if (safeScope !== prevScope) {
+        trackEvent('saison-wechsel', { saison: safeScope === 'all' ? 'All-Time' : String(safeScope) });
     }
-    if (scope !== 'all') {
-        setYear(scope, false);
+    if (safeScope !== 'all') {
+        setYear(safeScope, false);
     }
     updateMvpScopeButtons();
     renderView();
@@ -2870,35 +2891,37 @@ function renderNextMatchdayBanner(groupData) {
 }
 
 function setYear(year, render = true) {
+    const safeYear = sanitizeYearParam(year, currentYear);
     const prevYear = currentYear;
-    currentYear = year;
-    currentMvpScope = year;
-    localStorage.setItem('gvnrw_year', year);
+    currentYear = safeYear;
+    currentMvpScope = safeYear;
+    localStorage.setItem('gvnrw_year', safeYear);
     document.querySelectorAll('#yearSelector button').forEach(b => {
-        const isActive = b.dataset.year === year;
+        const isActive = b.dataset.year === safeYear;
         b.className = isActive
             ? 'py-1.5 text-xs font-semibold rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all text-center'
             : 'py-1.5 text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white';
     });
     updateMvpScopeButtons();
-    if (render && year !== prevYear) {
-        trackEvent('saison-wechsel', { saison: String(year) });
+    if (render && safeYear !== prevYear) {
+        trackEvent('saison-wechsel', { saison: String(safeYear) });
     }
     if (render) renderView();
 }
 
 function setTeam(team, render = true) {
+    const safeTeam = sanitizeTeamParam(team, currentTeam);
     const prevTeam = currentTeam;
-    currentTeam = team;
-    localStorage.setItem('gvnrw_team', team);
+    currentTeam = safeTeam;
+    localStorage.setItem('gvnrw_team', safeTeam);
     document.querySelectorAll('#teamSelector button').forEach(b => {
-        const isActive = b.dataset.team === team;
+        const isActive = b.dataset.team === safeTeam;
         b.className = isActive
             ? 'py-1.5 px-2.5 text-xs rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all flex items-center justify-center gap-1.5'
             : 'py-1.5 px-2.5 text-xs rounded-md text-slate-600 dark:text-slate-300 font-semibold transition-all flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white';
     });
-    if (render && team !== prevTeam) {
-        trackEvent('team-wechsel', { team: `GC Mülheim ${team}` });
+    if (render && safeTeam !== prevTeam) {
+        trackEvent('team-wechsel', { team: `GC Mülheim ${safeTeam}` });
     }
     if (render) renderView();
 }
@@ -4225,9 +4248,9 @@ def generate_pwa_service_worker(output_dir: Path | str = ".") -> Path:
     sw_file = out_path / "sw.js"
 
     sw_code = """// Service Worker für GC Mülheim AK 50 PWA
-// Strategie: Network-First (immer frische Daten aus dem Netz, Cache als Offline-Fallback)
+// Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v6';
+const CACHE_NAME = 'gcmh-ak50-v7';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
@@ -4258,14 +4281,22 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-// Network-First Strategie: Online immer neueste Netlify-Ergebnisse laden
+// Network-First Strategie: Nur Same-Origin-GETs abfangen (Drittanbieter-Requests unberührt lassen)
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
+
+    let reqUrl;
+    try {
+        reqUrl = new URL(event.request.url);
+    } catch (e) {
+        return;
+    }
+    if (reqUrl.origin !== self.location.origin) return;
 
     event.respondWith(
         fetch(event.request)
             .then((networkResponse) => {
-                if (networkResponse && networkResponse.status === 200) {
+                if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
                     const responseClone = networkResponse.clone();
                     caches.open(CACHE_NAME).then((cache) => {
                         cache.put(event.request, responseClone);
@@ -4281,6 +4312,7 @@ self.addEventListener('fetch', (event) => {
                     if (event.request.mode === 'navigate') {
                         return caches.match('./index.html') || caches.match('./ergebnisse.html');
                     }
+                    return Response.error();
                 });
             })
     );

@@ -1,7 +1,7 @@
 // Service Worker für GC Mülheim AK 50 PWA
-// Strategie: Network-First (immer frische Daten aus dem Netz, Cache als Offline-Fallback)
+// Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v6';
+const CACHE_NAME = 'gcmh-ak50-v7';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
@@ -32,14 +32,22 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-// Network-First Strategie: Online immer neueste Netlify-Ergebnisse laden
+// Network-First Strategie: Nur Same-Origin-GETs abfangen (Drittanbieter-Requests unberührt lassen)
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
+
+    let reqUrl;
+    try {
+        reqUrl = new URL(event.request.url);
+    } catch (e) {
+        return;
+    }
+    if (reqUrl.origin !== self.location.origin) return;
 
     event.respondWith(
         fetch(event.request)
             .then((networkResponse) => {
-                if (networkResponse && networkResponse.status === 200) {
+                if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
                     const responseClone = networkResponse.clone();
                     caches.open(CACHE_NAME).then((cache) => {
                         cache.put(event.request, responseClone);
@@ -55,6 +63,7 @@ self.addEventListener('fetch', (event) => {
                     if (event.request.mode === 'navigate') {
                         return caches.match('./index.html') || caches.match('./ergebnisse.html');
                     }
+                    return Response.error();
                 });
             })
     );
