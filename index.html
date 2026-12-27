@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://api-gateway-eu.umami.dev; object-src 'none'; base-uri 'self';">
     <!-- PWA & Mobile Web App Meta-Tags -->
     <meta name="theme-color" content="#006eb7">
     <meta name="msapplication-navbutton-color" content="#006eb7">
@@ -14,6 +14,8 @@
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" type="image/png" href="icon-192.png">
     <title>GV NRW - AK 50 Herren | GC Mülheim an der Ruhr</title>
+    <!-- Umami Analytics (cookie-frei, defer & blocker-sicher) -->
+    <script defer src="https://cloud.umami.is/script.js" data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"></script>
     <!-- Tailwind CSS via CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Externe Anwendungslogik & Event-Handler (ohne inline-scripts für strikte CSP) -->
@@ -39,7 +41,7 @@
                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
                     <span class="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
                 </span>
-                <span>Letztes Update: <strong class="text-slate-900 dark:text-white font-semibold">27.12.2026, 12:47 Uhr</strong></span>
+                <span>Letztes Update: <strong class="text-slate-900 dark:text-white font-semibold">27.12.2026, 14:11 Uhr</strong></span>
             </div>
             <span class="px-2 py-0.2 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60">
                 GV NRW

@@ -1139,7 +1139,7 @@ class GVNRWScraper:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://api-gateway-eu.umami.dev; object-src 'none'; base-uri 'self';">
     <!-- PWA & Mobile Web App Meta-Tags -->
     <meta name="theme-color" content="#006eb7">
     <meta name="msapplication-navbutton-color" content="#006eb7">
@@ -1150,6 +1150,8 @@ class GVNRWScraper:
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" type="image/png" href="icon-192.png">
     <title>GV NRW - AK 50 Herren | GC Mülheim an der Ruhr</title>
+    <!-- Umami Analytics (cookie-frei, defer & blocker-sicher) -->
+    <script defer src="https://cloud.umami.is/script.js" data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"></script>
     <!-- Tailwind CSS via CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Externe Anwendungslogik & Event-Handler (ohne inline-scripts für strikte CSP) -->
@@ -1640,6 +1642,17 @@ function el(tag, classes = '', text = null) {
     return elem;
 }
 
+// 2b. Blocker- & Offline-sicheres Umami Event-Tracking (ohne personenbezogene Daten)
+function trackEvent(eventName, data) {
+    try {
+        if (window.umami && typeof window.umami.track === 'function') {
+            data ? window.umami.track(eventName, data) : window.umami.track(eventName);
+        }
+    } catch (e) {
+        // Stilles Ignorieren, falls Blocker oder Offline-Modus aktiv
+    }
+}
+
 // 3. Daten & Initialer Zustand
 let GVNRW_DATA = {};
 try {
@@ -2061,10 +2074,15 @@ function updateMvpScopeButtons() {
 }
 
 function switchMainTab(tabName) {
+    const prevTab = currentMainTab;
     currentMainTab = (tabName === 'mvp' || tabName === 'calc') ? tabName : 'liga';
     const isLiga = currentMainTab === 'liga';
     const isMvp = currentMainTab === 'mvp';
     const isCalc = currentMainTab === 'calc';
+    if (currentMainTab !== prevTab) {
+        const tabLabels = { liga: 'Spieltage', mvp: 'Spieler-Ranking', calc: 'Rechner' };
+        trackEvent('tab-wechsel', { tab: tabLabels[currentMainTab] || currentMainTab });
+    }
     const btnLiga = document.getElementById('mainTabLiga');
     const btnMvp = document.getElementById('mainTabMvp');
     const btnCalc = document.getElementById('mainTabCalc');
@@ -2514,7 +2532,11 @@ function renderCalcView() {
 }
 
 function setMvpScope(scope) {
+    const prevScope = currentMvpScope;
     currentMvpScope = scope;
+    if (scope !== prevScope) {
+        trackEvent('saison-wechsel', { saison: scope === 'all' ? 'All-Time' : String(scope) });
+    }
     if (scope !== 'all') {
         setYear(scope, false);
     }
@@ -2788,6 +2810,7 @@ function downloadSeasonCalendar() {
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         showToast(`Spielplan (${ics.count} Spieltage) als .ics gespeichert!`, '📅');
+        trackEvent('kalender-export', { saison: String(currentYear), team: `GC Mülheim ${currentTeam}` });
     } catch (err) {
         console.error('[App] Fehler beim Kalender-Export:', err);
         showToast('Kalender-Export fehlgeschlagen', '⚠️');
@@ -2847,6 +2870,7 @@ function renderNextMatchdayBanner(groupData) {
 }
 
 function setYear(year, render = true) {
+    const prevYear = currentYear;
     currentYear = year;
     currentMvpScope = year;
     localStorage.setItem('gvnrw_year', year);
@@ -2857,10 +2881,14 @@ function setYear(year, render = true) {
             : 'py-1.5 text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white';
     });
     updateMvpScopeButtons();
+    if (render && year !== prevYear) {
+        trackEvent('saison-wechsel', { saison: String(year) });
+    }
     if (render) renderView();
 }
 
 function setTeam(team, render = true) {
+    const prevTeam = currentTeam;
     currentTeam = team;
     localStorage.setItem('gvnrw_team', team);
     document.querySelectorAll('#teamSelector button').forEach(b => {
@@ -2869,6 +2897,9 @@ function setTeam(team, render = true) {
             ? 'py-1.5 px-2.5 text-xs rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all flex items-center justify-center gap-1.5'
             : 'py-1.5 px-2.5 text-xs rounded-md text-slate-600 dark:text-slate-300 font-semibold transition-all flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white';
     });
+    if (render && team !== prevTeam) {
+        trackEvent('team-wechsel', { team: `GC Mülheim ${team}` });
+    }
     if (render) renderView();
 }
 

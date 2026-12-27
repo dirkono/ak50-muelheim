@@ -369,7 +369,10 @@ class TestGVNRWScraper(unittest.TestCase):
 
             # CSP & External Script Checks
             self.assertIn("Content-Security-Policy", html)
-            self.assertIn("script-src 'self' https://cdn.tailwindcss.com;", html)
+            self.assertIn("script-src 'self' https://cdn.tailwindcss.com https://cloud.umami.is;", html)
+            self.assertIn("https://cloud.umami.is/script.js", html)
+            self.assertIn('data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"', html)
+            self.assertIn("connect-src 'self' https://cloud.umami.is", html)
             self.assertIn("default-src 'self'", html)
             self.assertIn("object-src 'none'", html)
             self.assertIn("base-uri 'self'", html)
@@ -484,6 +487,10 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("getNextUpcomingMatchday", code)
             self.assertIn("buildSeasonIcs", code)
             self.assertIn("downloadSeasonCalendar", code)
+            self.assertIn("function trackEvent", code)
+            self.assertIn("tab-wechsel", code)
+            self.assertIn("team-wechsel", code)
+            self.assertIn("saison-wechsel", code)
 
     def test_compute_data_hash(self):
         data_a = {"2026": {"1": {"rank": "1", "points": "10"}}}
