@@ -376,6 +376,9 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn('<script src="app.js" defer></script>', html)
             self.assertIn('<script id="golf-data" type="application/json">', html)
             self.assertIn('id="modalRankGapBanner"', html)
+            self.assertIn('id="mainTabMvp"', html)
+            self.assertIn('id="mvpViewSection"', html)
+            self.assertIn('id="mvpMinAppsCheckbox"', html)
             self.assertNotIn("onclick=", html)
             self.assertNotIn("onchange=", html)
             self.assertIn("Frank", html)
@@ -467,6 +470,9 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("computeMatchdayRankGap", code)
             self.assertIn("parseScoreOverCr", code)
             self.assertIn("isNonCountingStatus", code)
+            self.assertIn("computeTeamMvpStats", code)
+            self.assertIn("renderMvpView", code)
+            self.assertIn("switchMainTab", code)
 
     def test_compute_data_hash(self):
         data_a = {"2026": {"1": {"rank": "1", "points": "10"}}}

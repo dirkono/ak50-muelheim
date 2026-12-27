@@ -79,6 +79,9 @@ try {
 const urlParams = new URLSearchParams(window.location.search);
 let currentYear = urlParams.get('year') || localStorage.getItem('gvnrw_year') || '2026';
 let currentTeam = urlParams.get('team') || localStorage.getItem('gvnrw_team') || '1';
+let currentMainTab = 'liga';
+let currentMvpScope = currentYear;
+let mvpMinAppsPref = true;
 let currentModalTab = 'teams';
 let currentModalDayKey = null;
 let currentModalTeamName = null;
@@ -106,6 +109,15 @@ function formatStrokeDiff(diff) {
     const rounded = Math.round(absVal * 10) / 10;
     const numStr = rounded.toFixed(1).replace('.', ',');
     return `${numStr} ${rounded === 1 ? 'Schlag' : 'Schläge'}`;
+}
+
+function formatSignedCr(val) {
+    if (val === null || val === undefined || !Number.isFinite(val)) return '-';
+    const rounded = Math.round(val * 10) / 10;
+    const absStr = Math.abs(rounded).toFixed(1).replace('.', ',');
+    if (rounded > 0) return `+${absStr}`;
+    if (rounded < 0) return `-${absStr}`;
+    return '0,0';
 }
 
 function isNonCountingStatus(p) {
@@ -361,8 +373,274 @@ function triggerSystemShare() {
     }
 }
 
+function computeTeamMvpStats(teamKey, scope) {
+    const years = scope === 'all'
+        ? Object.keys(GVNRW_DATA).sort()
+        : [String(scope)];
+
+    const statsByPlayer = new Map();
+    let countedMatchdays = 0;
+    const yearsWithData = [];
+
+    years.forEach(year => {
+        const groupData = GVNRW_DATA[year]?.[teamKey];
+        if (!groupData || !groupData.matchdays_details) return;
+
+        const mdDetails = groupData.matchdays_details;
+        let yearHadRound = false;
+
+        Object.values(mdDetails).forEach(d => {
+            if (!d) return;
+            // Verhindere Doppelzählung, wenn ausgefallener Spieltag auf einen Nachholtermin verlinkt ist
+            if (d.is_canceled && d.linked_rescheduled_day && mdDetails[d.linked_rescheduled_day]) return;
+            if (d.is_canceled && !d.linked_rescheduled_day) return;
+
+            let players = [];
+            const muelheimRes = (d.team_results || []).find(r => (r.team_name || '').toLowerCase().includes('mülheim'));
+            if (muelheimRes && Array.isArray(muelheimRes.players) && muelheimRes.players.length > 0) {
+                players = muelheimRes.players;
+            } else if (muelheimRes && d.players_by_team && Array.isArray(d.players_by_team[muelheimRes.team_name]) && d.players_by_team[muelheimRes.team_name].length > 0) {
+                players = d.players_by_team[muelheimRes.team_name];
+            } else if (Array.isArray(d.players) && d.players.length > 0) {
+                players = d.players;
+            }
+
+            if (players.length === 0) return;
+
+            // Streicher nach exakt derselben AK50-Regel bestimmen (vor Ausschluss von DNS/DQ/NR)
+            const streicherIdx = getStreicherIndex(players);
+            let matchdayHasValidScore = false;
+
+            players.forEach((p, idx) => {
+                if (!p || isNonCountingStatus(p)) return;
+                const rawCr = (p.plus_cr !== undefined && p.plus_cr !== null && p.plus_cr !== '') ? p.plus_cr : p.cr_diff;
+                const val = parseScoreOverCr(rawCr);
+                if (val === null) return;
+
+                matchdayHasValidScore = true;
+                const fullName = (p.player_name || `${p.name || ''} ${p.familyname || ''}`)
+                    .replace(/\s+/g, ' ')
+                    .trim() || 'Spieler';
+                const key = fullName.toLowerCase();
+
+                if (!statsByPlayer.has(key)) {
+                    statsByPlayer.set(key, {
+                        name: fullName,
+                        appearances: 0,
+                        sumCr: 0,
+                        bestCr: Infinity,
+                        countedRounds: 0,
+                    });
+                }
+
+                const entry = statsByPlayer.get(key);
+                entry.appearances += 1;
+                entry.sumCr += val;
+                if (val < entry.bestCr) entry.bestCr = val;
+                if (idx !== streicherIdx) entry.countedRounds += 1;
+            });
+
+            if (matchdayHasValidScore) {
+                countedMatchdays += 1;
+                yearHadRound = true;
+            }
+        });
+
+        if (yearHadRound) yearsWithData.push(year);
+    });
+
+    const playersList = Array.from(statsByPlayer.values()).map(p => ({
+        name: p.name,
+        appearances: p.appearances,
+        avgCr: p.sumCr / p.appearances,
+        bestCr: p.bestCr,
+        countedRounds: p.countedRounds,
+        countRate: Math.round((p.countedRounds / p.appearances) * 100),
+    }));
+
+    playersList.sort((a, b) => {
+        const diffAvg = Math.round(a.avgCr * 1000) - Math.round(b.avgCr * 1000);
+        if (diffAvg !== 0) return diffAvg;
+        if (b.appearances !== a.appearances) return b.appearances - a.appearances;
+        const diffBest = Math.round(a.bestCr * 1000) - Math.round(b.bestCr * 1000);
+        if (diffBest !== 0) return diffBest;
+        if (b.countedRounds !== a.countedRounds) return b.countedRounds - a.countedRounds;
+        return a.name.localeCompare(b.name, 'de');
+    });
+
+    return {
+        players: playersList,
+        countedMatchdays,
+        yearsWithData,
+    };
+}
+
+function updateMvpScopeButtons() {
+    document.querySelectorAll('#mvpScopeSelector button').forEach(b => {
+        const isActive = b.dataset.scope === currentMvpScope;
+        b.className = isActive
+            ? 'py-1.5 text-[11px] font-bold rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs transition-all text-center cursor-pointer'
+            : 'py-1.5 text-[11px] font-semibold rounded-md text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white cursor-pointer';
+    });
+}
+
+function switchMainTab(tabName) {
+    currentMainTab = tabName === 'mvp' ? 'mvp' : 'liga';
+    const isLiga = currentMainTab === 'liga';
+    const btnLiga = document.getElementById('mainTabLiga');
+    const btnMvp = document.getElementById('mainTabMvp');
+    const secLiga = document.getElementById('ligaViewSection');
+    const secMvp = document.getElementById('mvpViewSection');
+
+    if (btnLiga) {
+        btnLiga.className = isLiga
+            ? 'py-2 px-2.5 text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
+            : 'py-2 px-2.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer';
+    }
+    if (btnMvp) {
+        btnMvp.className = !isLiga
+            ? 'py-2 px-2.5 text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
+            : 'py-2 px-2.5 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer';
+    }
+    if (secLiga) secLiga.classList.toggle('hidden', !isLiga);
+    if (secMvp) secMvp.classList.toggle('hidden', isLiga);
+
+    if (!isLiga) {
+        renderMvpView();
+    }
+}
+
+function setMvpScope(scope) {
+    currentMvpScope = scope;
+    if (scope !== 'all') {
+        setYear(scope, false);
+    }
+    updateMvpScopeButtons();
+    renderView();
+}
+
+function renderMvpView() {
+    const subtitleEl = document.getElementById('mvpSubtitle');
+    const badgeEl = document.getElementById('mvpMatchdaysBadge');
+    const checkbox = document.getElementById('mvpMinAppsCheckbox');
+    const hintEl = document.getElementById('mvpFilterHint');
+    const tableWrap = document.getElementById('mvpTableWrapper');
+    const tableBody = document.getElementById('mvpTableBody');
+    const emptyEl = document.getElementById('mvpEmptyState');
+
+    updateMvpScopeButtons();
+
+    const stats = computeTeamMvpStats(currentTeam, currentMvpScope);
+    const scopeLabel = currentMvpScope === 'all'
+        ? (stats.yearsWithData.length > 0
+            ? `All-Time (${stats.yearsWithData[0]}–${stats.yearsWithData[stats.yearsWithData.length - 1]})`
+            : 'All-Time')
+        : `Saison ${currentMvpScope}`;
+
+    if (subtitleEl) subtitleEl.textContent = `GC Mülheim ${currentTeam} • ${scopeLabel}`;
+    if (badgeEl) {
+        badgeEl.textContent = `${stats.countedMatchdays} ${stats.countedMatchdays === 1 ? 'Spieltag' : 'Spieltage'}`;
+    }
+
+    const hasMultiApp = stats.players.some(p => p.appearances >= 2);
+    const effectiveMinApps = hasMultiApp && mvpMinAppsPref;
+    const filtered = effectiveMinApps
+        ? stats.players.filter(p => p.appearances >= 2)
+        : stats.players;
+
+    if (checkbox) {
+        checkbox.disabled = !hasMultiApp;
+        checkbox.checked = effectiveMinApps;
+    }
+    if (hintEl) {
+        if (stats.players.length === 0) {
+            hintEl.textContent = '';
+        } else if (!hasMultiApp) {
+            hintEl.textContent = 'ab 2. Spieltag aktiv';
+        } else if (effectiveMinApps) {
+            const hiddenCount = stats.players.length - filtered.length;
+            hintEl.textContent = hiddenCount > 0
+                ? `${filtered.length} von ${stats.players.length} Spielern`
+                : `${filtered.length} Spieler`;
+        } else {
+            hintEl.textContent = `Alle ${stats.players.length} Spieler`;
+        }
+    }
+
+    if (!tableBody || !tableWrap || !emptyEl) return;
+
+    if (filtered.length === 0) {
+        tableWrap.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        emptyEl.replaceChildren();
+        emptyEl.appendChild(el('div', 'text-2xl mb-1.5', '⛳'));
+        emptyEl.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', `Noch keine Spieler-Scores für ${scopeLabel}`));
+        emptyEl.appendChild(el('p', 'text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto', `Für GC Mülheim ${currentTeam} liegen im gewählten Zeitraum noch keine gewerteten Runden vor.`));
+        if (currentMvpScope !== 'all') {
+            const allBtn = el('button', 'mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white shadow-xs transition-all cursor-pointer', '⭐ All-Time Ranking anzeigen');
+            allBtn.type = 'button';
+            allBtn.addEventListener('click', () => setMvpScope('all'));
+            emptyEl.appendChild(allBtn);
+        }
+        return;
+    }
+
+    tableWrap.classList.remove('hidden');
+    emptyEl.classList.add('hidden');
+    tableBody.replaceChildren();
+
+    const medals = ['🥇', '🥈', '🥉'];
+
+    filtered.forEach((p, idx) => {
+        const rank = idx + 1;
+        let rowBg = idx % 2 === 0 ? 'bg-white dark:bg-slate-800' : 'bg-slate-50/75 dark:bg-slate-800/40';
+        if (rank === 1) rowBg = 'bg-blue-50/85 dark:bg-blue-950/50 border-l-4 border-blue-600';
+        else if (rank === 2) rowBg = 'bg-blue-50/40 dark:bg-blue-950/25';
+        else if (rank === 3) rowBg = 'bg-slate-50/90 dark:bg-slate-800/70';
+
+        const tr = el('tr', `${rowBg} transition-colors`);
+
+        // Rang / Medaille
+        const tdRank = el('td', 'py-2 px-2 text-center align-middle whitespace-nowrap');
+        if (rank <= 3) {
+            tdRank.appendChild(el('span', 'text-sm leading-none', medals[rank - 1]));
+        } else {
+            tdRank.appendChild(el('span', 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300', String(rank)));
+        }
+        tr.appendChild(tdRank);
+
+        // Spielername
+        const tdName = el('td', 'py-2 px-2 align-middle whitespace-nowrap');
+        tdName.appendChild(el('span', rank <= 3 ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-800 dark:text-slate-100', p.name));
+        tr.appendChild(tdName);
+
+        // Einsätze
+        tr.appendChild(el('td', 'py-2 px-1.5 text-center font-mono text-slate-600 dark:text-slate-300 align-middle whitespace-nowrap', String(p.appearances)));
+
+        // Ø > CR
+        tr.appendChild(el('td', 'py-2 px-2 text-right font-mono font-extrabold text-blue-700 dark:text-sky-400 align-middle whitespace-nowrap', formatSignedCr(p.avgCr)));
+
+        // Bestwert
+        tr.appendChild(el('td', 'py-2 px-2 text-right font-mono text-slate-600 dark:text-slate-300 align-middle whitespace-nowrap', formatSignedCr(p.bestCr)));
+
+        // Wertung (Konstanz)
+        const tdRate = el('td', 'py-2 px-2 text-right align-middle whitespace-nowrap');
+        const rateWrap = el('div', 'inline-flex items-center justify-end gap-1');
+        rateWrap.appendChild(el('span', 'font-mono font-semibold text-slate-800 dark:text-slate-200', `${p.countedRounds}/${p.appearances}`));
+        const pctCls = p.countRate >= 80
+            ? 'text-[10px] px-1.5 py-0.2 rounded bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 font-semibold font-mono'
+            : 'text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 font-medium font-mono';
+        rateWrap.appendChild(el('span', pctCls, `${p.countRate}%`));
+        tdRate.appendChild(rateWrap);
+        tr.appendChild(tdRate);
+
+        tableBody.appendChild(tr);
+    });
+}
+
 function setYear(year, render = true) {
     currentYear = year;
+    currentMvpScope = year;
     localStorage.setItem('gvnrw_year', year);
     document.querySelectorAll('#yearSelector button').forEach(b => {
         const isActive = b.dataset.year === year;
@@ -370,6 +648,7 @@ function setYear(year, render = true) {
             ? 'py-1.5 text-xs font-semibold rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all text-center'
             : 'py-1.5 text-xs font-semibold rounded-md text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white';
     });
+    updateMvpScopeButtons();
     if (render) renderView();
 }
 
@@ -653,6 +932,8 @@ function renderView() {
             matchdaysGrid.appendChild(card);
         });
     }
+
+    renderMvpView();
 }
 
 // 6. Sicheres Modal-Rendering (Mannschaften & Spieler)
@@ -1415,6 +1696,21 @@ function init() {
     document.getElementById('btnViewCompare')?.addEventListener('click', () => setModalViewMode('compare'));
 
     document.getElementById('toggleAllBtn')?.addEventListener('click', toggleAllTableMatchdays);
+
+    document.getElementById('mainTabLiga')?.addEventListener('click', () => switchMainTab('liga'));
+    document.getElementById('mainTabMvp')?.addEventListener('click', () => switchMainTab('mvp'));
+
+    document.getElementById('mvpScopeSelector')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-scope]');
+        if (btn && btn.dataset.scope) {
+            setMvpScope(btn.dataset.scope);
+        }
+    });
+
+    document.getElementById('mvpMinAppsCheckbox')?.addEventListener('change', (e) => {
+        mvpMinAppsPref = !!e.target.checked;
+        renderMvpView();
+    });
 
     document.getElementById('yearSelector')?.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-year]');
