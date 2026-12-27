@@ -382,6 +382,7 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn('id="mainTabCalc"', html)
             self.assertIn('id="calcViewSection"', html)
             self.assertIn('id="calcResetBtn"', html)
+            self.assertIn('id="nextMatchdayBanner"', html)
             self.assertNotIn("onclick=", html)
             self.assertNotIn("onchange=", html)
             self.assertIn("Frank", html)
@@ -480,6 +481,9 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("applyCalcRankChange", code)
             self.assertIn("computeProjectedStandings", code)
             self.assertIn("renderCalcView", code)
+            self.assertIn("getNextUpcomingMatchday", code)
+            self.assertIn("buildSeasonIcs", code)
+            self.assertIn("downloadSeasonCalendar", code)
 
     def test_compute_data_hash(self):
         data_a = {"2026": {"1": {"rank": "1", "points": "10"}}}

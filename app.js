@@ -1066,6 +1066,211 @@ function renderMvpView() {
     });
 }
 
+function formatGermanDateWithWeekday(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate).trim())) return isoDate || '';
+    const [y, m, d] = String(isoDate).trim().split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const weekdays = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
+    const wd = weekdays[dt.getDay()] || '';
+    const dd = String(d).padStart(2, '0');
+    const mm = String(m).padStart(2, '0');
+    return `${wd}, ${dd}.${mm}.${y}`;
+}
+
+function isHomeVenueMuelheim(venue) {
+    const v = (venue || '').toLowerCase();
+    return v.includes('mülheim') && !v.includes('raffelberg');
+}
+
+function getPlayableMatchdaysForCalendar(groupData) {
+    if (!groupData || !groupData.matchdays_details) return [];
+    const mdDetails = groupData.matchdays_details;
+    return Object.entries(mdDetails)
+        .filter(([, d]) => {
+            if (!d || !d.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(d.date).trim())) return false;
+            if (d.is_canceled && d.linked_rescheduled_day && mdDetails[d.linked_rescheduled_day]) return false;
+            if (d.is_canceled && !d.linked_rescheduled_day) return false;
+            if ((d.venue || '').toLowerCase().includes('spielfrei')) return false;
+            return true;
+        })
+        .sort((a, b) => String(a[1].date).localeCompare(String(b[1].date)))
+        .map(([dayKey, d]) => ({ dayKey, detail: d }));
+}
+
+function getNextUpcomingMatchday(groupData, referenceDate = new Date()) {
+    const playable = getPlayableMatchdaysForCalendar(groupData);
+    if (playable.length === 0) return null;
+
+    const todayStart = new Date(
+        referenceDate.getFullYear(),
+        referenceDate.getMonth(),
+        referenceDate.getDate()
+    );
+
+    for (const item of playable) {
+        const d = item.detail;
+        const hasScores = Array.isArray(d.team_results) && d.team_results.some(
+            tr => parseScoreOverCr(tr?.points) !== null || parseScoreOverCr(tr?.score) !== null
+        );
+        if (hasScores) continue;
+
+        const [y, m, day] = String(d.date).trim().split('-').map(Number);
+        const matchDate = new Date(y, m - 1, day);
+        const diffDays = Math.round((matchDate.getTime() - todayStart.getTime()) / 86400000);
+        if (diffDays >= 0) {
+            return {
+                dayKey: item.dayKey,
+                detail: d,
+                diffDays,
+                totalPlayable: playable.length,
+            };
+        }
+    }
+    return null;
+}
+
+function escapeIcsText(text) {
+    return String(text || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/\r?\n/g, '\\n')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,');
+}
+
+function formatIcsDateParts(isoDate, addDays = 0) {
+    const [y, m, d] = String(isoDate).trim().split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + addDays));
+    const yy = String(dt.getUTCFullYear()).padStart(4, '0');
+    const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getUTCDate()).padStart(2, '0');
+    return `${yy}${mm}${dd}`;
+}
+
+function buildSeasonIcs(year, teamKey, groupData, nowDate = new Date()) {
+    const playable = getPlayableMatchdaysForCalendar(groupData);
+    if (playable.length === 0) return null;
+
+    const groupName = groupData?.group_name || 'AK 50';
+    const dtStamp = nowDate.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//GC Muelheim AK 50//GV NRW Spielplan//DE',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        `X-WR-CALNAME:${escapeIcsText(`AK 50 GC Mülheim ${teamKey} (${year})`)}`,
+        'X-WR-TIMEZONE:Europe/Berlin',
+    ];
+
+    playable.forEach((item, idx) => {
+        const d = item.detail;
+        const isHome = isHomeVenueMuelheim(d.venue);
+        const summary = `⛳ AK 50 GC Mülheim ${teamKey} – ${d.day_name}${isHome ? ' (Heimspiel)' : ''}`;
+        const location = String(d.venue || '').replace(/^im\s+/i, '').trim();
+        const desc = [
+            `NRW-Mannschaftsmeisterschaft Herren AK 50 (${groupName}, Saison ${year})`,
+            d.venue ? `Austragungsort: ${d.venue}` : '',
+            `Live-Ergebnisse: https://dirkono.github.io/ak50-muelheim/?year=${year}&team=${teamKey}`,
+        ].filter(Boolean).join('\n');
+
+        lines.push(
+            'BEGIN:VEVENT',
+            `UID:ak50-muelheim-${teamKey}-${year}-md${idx + 1}@dirkono.github.io`,
+            `DTSTAMP:${dtStamp}`,
+            `DTSTART;VALUE=DATE:${formatIcsDateParts(d.date, 0)}`,
+            `DTEND;VALUE=DATE:${formatIcsDateParts(d.date, 1)}`,
+            `SUMMARY:${escapeIcsText(summary)}`,
+            ...(location ? [`LOCATION:${escapeIcsText(location)}`] : []),
+            `DESCRIPTION:${escapeIcsText(desc)}`,
+            'END:VEVENT'
+        );
+    });
+
+    lines.push('END:VCALENDAR', '');
+    return {
+        content: lines.join('\r\n'),
+        count: playable.length,
+        filename: `AK50-GC-Muelheim-${teamKey}-Spielplan-${year}.ics`,
+    };
+}
+
+function downloadSeasonCalendar() {
+    const groupData = GVNRW_DATA[currentYear]?.[currentTeam];
+    const ics = buildSeasonIcs(currentYear, currentTeam, groupData);
+    if (!ics) {
+        showToast('Keine Spieltagstermine für den Export gefunden', '⚠️');
+        return;
+    }
+
+    try {
+        const blob = new Blob([ics.content], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = ics.filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Spielplan (${ics.count} Spieltage) als .ics gespeichert!`, '📅');
+    } catch (err) {
+        console.error('[App] Fehler beim Kalender-Export:', err);
+        showToast('Kalender-Export fehlgeschlagen', '⚠️');
+    }
+}
+
+function renderNextMatchdayBanner(groupData) {
+    const container = document.getElementById('nextMatchdayBanner');
+    if (!container) return;
+
+    const upcoming = getNextUpcomingMatchday(groupData);
+    container.replaceChildren();
+    if (!upcoming) {
+        container.classList.add('hidden');
+        return;
+    }
+
+    const d = upcoming.detail;
+    const isHome = isHomeVenueMuelheim(d.venue);
+    let countdownText = `in ${upcoming.diffDays} Tagen`;
+    if (upcoming.diffDays === 0) countdownText = 'heute! ⛳';
+    else if (upcoming.diffDays === 1) countdownText = 'morgen!';
+
+    const card = el('div', 'bg-blue-50/90 dark:bg-blue-950/50 rounded-xl p-3 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs');
+    const topRow = el('div', 'flex items-center justify-between gap-2 flex-wrap mb-1.5');
+
+    const badges = el('div', 'flex items-center gap-1.5 flex-wrap');
+    badges.appendChild(el('span', 'text-[10px] font-extrabold uppercase tracking-wider text-blue-800 dark:text-sky-300', '📅 Nächster Spieltag'));
+    badges.appendChild(el('span', 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-700 text-white shadow-2xs', countdownText));
+    if (isHome) {
+        badges.appendChild(el('span', 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-slate-800 text-blue-800 dark:text-sky-300 border border-blue-200 dark:border-blue-700', '🏠 Heimspiel'));
+    }
+    topRow.appendChild(badges);
+
+    const exportBtn = el('button', 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-blue-100/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-700 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0', '📅 Kalender (.ics)');
+    exportBtn.id = 'exportCalendarBtn';
+    exportBtn.type = 'button';
+    exportBtn.title = `Alle ${upcoming.totalPlayable} Spieltage ${currentYear} als .ics-Datei herunterladen`;
+    exportBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        downloadSeasonCalendar();
+    });
+    topRow.appendChild(exportBtn);
+    card.appendChild(topRow);
+
+    const infoBtn = el('div', 'cursor-pointer group');
+    infoBtn.addEventListener('click', () => openMatchdayModal(upcoming.dayKey));
+    const dateLine = el('div', 'text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-sky-300 transition-colors', `${d.day_name} • ${formatGermanDateWithWeekday(d.date)}`);
+    infoBtn.appendChild(dateLine);
+    if (d.venue) {
+        infoBtn.appendChild(el('div', 'text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5', d.venue));
+    }
+    card.appendChild(infoBtn);
+
+    container.appendChild(card);
+    container.classList.remove('hidden');
+}
+
 function setYear(year, render = true) {
     currentYear = year;
     currentMvpScope = year;
@@ -1126,6 +1331,7 @@ function renderView() {
     const noticeContainer = document.getElementById('tableNoticeContainer');
 
     if (!groupData) {
+        renderNextMatchdayBanner(null);
         const titleEl = document.getElementById('leagueGroupTitle');
         if (titleEl) titleEl.textContent = 'Keine Daten';
         if (tableBody) {
@@ -1141,6 +1347,7 @@ function renderView() {
     }
 
     const groupName = groupData.group_name || 'Gruppe';
+    renderNextMatchdayBanner(groupData);
     const groupTitleEl = document.getElementById('leagueGroupTitle');
     if (groupTitleEl) groupTitleEl.textContent = `${groupName} (${currentYear})`;
 
