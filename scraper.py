@@ -118,6 +118,9 @@ logger = logging.getLogger(__name__)
 MAX_STRING_LENGTH = 80
 MAX_RESPONSE_SIZE = 5 * 1024 * 1024  # 5 MB Download-Limit
 REQUEST_TIMEOUT = 15
+DEFAULT_MAX_RETRIES = 3
+DEFAULT_BACKOFF_SECONDS = 0.5
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
 def sanitize_text(val: Any, max_length: int = MAX_STRING_LENGTH) -> str:
@@ -165,69 +168,181 @@ def sanitize_url(url: Any) -> str:
     return ""
 
 
-def safe_request_get(
-    url: str,
-    headers: dict | None = None,
-    timeout: int = REQUEST_TIMEOUT,
-    max_size: int = MAX_RESPONSE_SIZE,
-) -> requests.Response:
-    """
-    Download-Limit & Timeout für GET (Priorität 4):
-    Begrenzt auf timeout=15s und bricht ab, falls die Antwort > 5 MB ist.
-    """
-    resp = requests.get(url, headers=headers, timeout=timeout, stream=True)
-    resp.raise_for_status()
+def _is_retryable_status(status_code: Any) -> bool:
+    """Prüft, ob ein HTTP-Statuscode vorübergehend ist (429 oder 5xx)."""
+    return isinstance(status_code, int) and (
+        status_code in RETRYABLE_STATUS_CODES or 500 <= status_code < 600
+    )
 
+
+def _read_bounded_response(resp: requests.Response, max_size: int) -> requests.Response:
+    """Prüft Content-Length und liest den Response-Body mit striktem Größenlimit."""
     cl = resp.headers.get("Content-Length")
-    if cl:
+    if cl is not None:
         try:
             if int(cl) > max_size:
-                raise ValueError(f"Download-Limit überschritten: Content-Length {cl} > {max_size} Bytes")
+                raise ValueError(
+                    f"Download-Limit überschritten: Content-Length {cl} > {max_size} Bytes"
+                )
         except ValueError as e:
             if "Download-Limit" in str(e):
                 raise
+        except TypeError:
+            pass
 
     content = bytearray()
     for chunk in resp.iter_content(chunk_size=65536):
         content.extend(chunk)
         if len(content) > max_size:
-            raise ValueError(f"Download-Limit überschritten: Antwortgröße > {max_size} Bytes")
+            raise ValueError(
+                f"Download-Limit überschritten: Antwortgröße > {max_size} Bytes"
+            )
 
     resp._content = bytes(content)
     return resp
+
+
+def _safe_request(
+    method: str,
+    url: str,
+    *,
+    json_data: dict | None = None,
+    headers: dict | None = None,
+    timeout: int | float = REQUEST_TIMEOUT,
+    max_size: int = MAX_RESPONSE_SIZE,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    backoff_seconds: float = DEFAULT_BACKOFF_SECONDS,
+    session: requests.Session | None = None,
+    raise_for_status: bool = True,
+) -> requests.Response:
+    """
+    Zentrale interne HTTP-Hilfsfunktion mit Timeout, Download-Limit (5 MB)
+    und automatischer Retry-Logik mit Backoff bei vorübergehenden Fehlern
+    (Timeout, ConnectionError, HTTP 429 und 5xx).
+    """
+    method_upper = method.upper()
+    attempts = max(1, int(max_retries))
+    client = session if session is not None else requests
+    http_call = client.get if method_upper == "GET" else client.post
+
+    req_kwargs: dict[str, Any] = {
+        "headers": headers,
+        "timeout": timeout,
+        "stream": True,
+    }
+    if method_upper == "POST":
+        req_kwargs["json"] = json_data
+
+    for attempt in range(1, attempts + 1):
+        try:
+            resp = http_call(url, **req_kwargs)
+            status_code = getattr(resp, "status_code", None)
+
+            if _is_retryable_status(status_code):
+                if attempt < attempts:
+                    wait = backoff_seconds * attempt
+                    logger.warning(
+                        f"Vorübergehender HTTP-Status {status_code} bei {method_upper} {url} "
+                        f"(Versuch {attempt}/{attempts}) – neuer Versuch in {wait:.1f}s..."
+                    )
+                    try:
+                        resp.close()
+                    except Exception:
+                        pass
+                    time.sleep(wait)
+                    continue
+
+                logger.error(
+                    f"HTTP-Fehler {status_code} bei {method_upper} {url} "
+                    f"nach {attempts} Versuchen fehlgeschlagen."
+                )
+                if raise_for_status:
+                    resp.raise_for_status()
+                    raise requests.HTTPError(
+                        f"HTTP {status_code} bei {method_upper} {url}", response=resp
+                    )
+                return _read_bounded_response(resp, max_size)
+
+            if raise_for_status:
+                resp.raise_for_status()
+
+            return _read_bounded_response(resp, max_size)
+
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            if attempt < attempts:
+                wait = backoff_seconds * attempt
+                logger.warning(
+                    f"Netzwerkfehler bei {method_upper} {url} "
+                    f"(Versuch {attempt}/{attempts}): {exc} – neuer Versuch in {wait:.1f}s..."
+                )
+                time.sleep(wait)
+                continue
+            logger.error(
+                f"HTTP-Anfrage {method_upper} {url} nach {attempts} Versuchen "
+                f"endgültig fehlgeschlagen: {exc}"
+            )
+            raise
+        except requests.HTTPError as exc:
+            logger.error(f"HTTP-Fehler bei {method_upper} {url}: {exc}")
+            raise
+
+    raise requests.RequestException(
+        f"HTTP-Anfrage {method_upper} {url} nach {attempts} Versuchen fehlgeschlagen."
+    )
+
+
+def safe_request_get(
+    url: str,
+    headers: dict | None = None,
+    timeout: int | float = REQUEST_TIMEOUT,
+    max_size: int = MAX_RESPONSE_SIZE,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    backoff_seconds: float = DEFAULT_BACKOFF_SECONDS,
+    session: requests.Session | None = None,
+    raise_for_status: bool = True,
+) -> requests.Response:
+    """
+    Zentraler GET-Helper mit Timeout, 5-MB-Download-Limit und Retry-Logik.
+    """
+    return _safe_request(
+        "GET",
+        url,
+        headers=headers,
+        timeout=timeout,
+        max_size=max_size,
+        max_retries=max_retries,
+        backoff_seconds=backoff_seconds,
+        session=session,
+        raise_for_status=raise_for_status,
+    )
 
 
 def safe_request_post(
     url: str,
     json_data: dict | None = None,
     headers: dict | None = None,
-    timeout: int = REQUEST_TIMEOUT,
+    timeout: int | float = REQUEST_TIMEOUT,
     max_size: int = MAX_RESPONSE_SIZE,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    backoff_seconds: float = DEFAULT_BACKOFF_SECONDS,
+    session: requests.Session | None = None,
+    raise_for_status: bool = True,
 ) -> requests.Response:
     """
-    Download-Limit & Timeout für POST (Priorität 4):
-    Begrenzt auf timeout=15s und bricht ab, falls die Antwort > 5 MB ist.
+    Zentraler POST-Helper mit Timeout, 5-MB-Download-Limit und Retry-Logik.
     """
-    resp = requests.post(url, headers=headers, json=json_data, timeout=timeout, stream=True)
-    resp.raise_for_status()
-
-    cl = resp.headers.get("Content-Length")
-    if cl:
-        try:
-            if int(cl) > max_size:
-                raise ValueError(f"Download-Limit überschritten: Content-Length {cl} > {max_size} Bytes")
-        except ValueError as e:
-            if "Download-Limit" in str(e):
-                raise
-
-    content = bytearray()
-    for chunk in resp.iter_content(chunk_size=65536):
-        content.extend(chunk)
-        if len(content) > max_size:
-            raise ValueError(f"Download-Limit überschritten: Antwortgröße > {max_size} Bytes")
-
-    resp._content = bytes(content)
-    return resp
+    return _safe_request(
+        "POST",
+        url,
+        json_data=json_data,
+        headers=headers,
+        timeout=timeout,
+        max_size=max_size,
+        max_retries=max_retries,
+        backoff_seconds=backoff_seconds,
+        session=session,
+        raise_for_status=raise_for_status,
+    )
 
 
 def validate_dataset_plausibility(dataset: dict[str, Any]) -> tuple[bool, str]:
@@ -419,8 +534,9 @@ class GVNRWScraper:
         """Lädt den HTML-Inhalt einer URL herunter."""
         logger.info(f"Lade HTML von: {url}")
         try:
-            response = self.session.get(url, timeout=REQUEST_TIMEOUT)
-            response.raise_for_status()
+            response = safe_request_get(
+                url, timeout=REQUEST_TIMEOUT, session=self.session
+            )
             response.encoding = response.apparent_encoding or "utf-8"
             return response.text
         except requests.RequestException as e:
@@ -586,10 +702,12 @@ class GVNRWScraper:
             },
         }
 
-        res = self.session.post(
-            GVNRW_BACKEND_URL, json=payload, timeout=REQUEST_TIMEOUT
+        res = safe_request_post(
+            GVNRW_BACKEND_URL,
+            json_data=payload,
+            timeout=REQUEST_TIMEOUT,
+            session=self.session,
         )
-        res.raise_for_status()
         data = res.json()
         results = data.get("data", {}).get("findLeagueResult", {}).get("result", [])
 
@@ -672,12 +790,12 @@ class GVNRWScraper:
         }
         """
         try:
-            res = self.session.post(
+            res = safe_request_post(
                 GVNRW_BACKEND_URL,
-                json={"query": query, "variables": {"teamId": int(team_id)}},
+                json_data={"query": query, "variables": {"teamId": int(team_id)}},
                 timeout=REQUEST_TIMEOUT,
+                session=self.session,
             )
-            res.raise_for_status()
             data = res.json()
             return data.get("data", {}).get("findTeamResult", {}).get("spieltage", [])
         except Exception as e:
@@ -3597,7 +3715,9 @@ def deploy_to_github(
         existing_sha = None
 
         try:
-            get_res = requests.get(api_url, headers=headers, timeout=20)
+            get_res = safe_request_get(
+                api_url, headers=headers, timeout=20, raise_for_status=False
+            )
             if get_res.status_code == 200:
                 existing_sha = get_res.json().get("sha")
             elif get_res.status_code != 404:

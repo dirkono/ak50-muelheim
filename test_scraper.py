@@ -640,8 +640,10 @@ class TestGVNRWScraper(unittest.TestCase):
             exact_sha = hashlib.sha1(f"blob {len(content_bytes)}\0".encode("ascii") + content_bytes).hexdigest()
 
             # Mock GET: returns exact sha for index.html, 404 for others
-            def custom_get(url, headers=None, timeout=None):
+            def custom_get(url, headers=None, timeout=None, **kwargs):
                 res = MagicMock()
+                res.headers = {}
+                res.iter_content.return_value = []
                 if "contents/index.html" in url:
                     res.status_code = 200
                     res.json.return_value = {"sha": exact_sha}
@@ -765,12 +767,137 @@ class TestGVNRWScraper(unittest.TestCase):
     @patch("scraper.requests.get")
     def test_safe_request_get_size_limit(self, mock_get):
         mock_resp = MagicMock()
+        mock_resp.status_code = 200
         mock_resp.headers = {"Content-Length": str(10 * 1024 * 1024)}  # 10 MB
         mock_get.return_value = mock_resp
 
         with self.assertRaises(ValueError) as ctx:
             safe_request_get("https://example.com/huge", max_size=5 * 1024 * 1024)
         self.assertIn("Download-Limit", str(ctx.exception))
+
+    @patch("scraper.time.sleep")
+    @patch("scraper.requests.get")
+    def test_safe_request_get_success_first_attempt(self, mock_get, mock_sleep):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {"Content-Length": "2"}
+        mock_resp.iter_content.return_value = [b"OK"]
+        mock_get.return_value = mock_resp
+
+        resp = safe_request_get("https://example.com/ok")
+        self.assertIs(resp, mock_resp)
+        self.assertEqual(resp._content, b"OK")
+        self.assertEqual(mock_get.call_count, 1)
+        mock_get.assert_called_once_with(
+            "https://example.com/ok", headers=None, timeout=15, stream=True
+        )
+        mock_sleep.assert_not_called()
+
+    @patch("scraper.time.sleep")
+    @patch("scraper.requests.post")
+    def test_safe_request_post_success_first_attempt(self, mock_post, mock_sleep):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {}
+        mock_resp.iter_content.return_value = [b'{"data": {}}']
+        mock_post.return_value = mock_resp
+
+        payload = {"query": "{ ping }"}
+        resp = safe_request_post("https://example.com/graphql", json_data=payload, timeout=10)
+        self.assertIs(resp, mock_resp)
+        self.assertEqual(resp._content, b'{"data": {}}')
+        mock_post.assert_called_once_with(
+            "https://example.com/graphql",
+            headers=None,
+            json=payload,
+            timeout=10,
+            stream=True,
+        )
+        mock_sleep.assert_not_called()
+
+    @patch("scraper.time.sleep")
+    @patch("scraper.requests.get")
+    def test_safe_request_get_retry_on_timeout_then_success(self, mock_get, mock_sleep):
+        import requests as req
+
+        ok_resp = MagicMock()
+        ok_resp.status_code = 200
+        ok_resp.headers = {}
+        ok_resp.iter_content.return_value = [b"recovered"]
+        mock_get.side_effect = [req.Timeout("read timed out"), ok_resp]
+
+        resp = safe_request_get("https://example.com/flaky", max_retries=3, backoff_seconds=0.1)
+        self.assertIs(resp, ok_resp)
+        self.assertEqual(mock_get.call_count, 2)
+        mock_sleep.assert_called_once_with(0.1)
+
+    @patch("scraper.time.sleep")
+    @patch("scraper.requests.post")
+    def test_safe_request_post_retry_on_http_503_and_429_then_success(self, mock_post, mock_sleep):
+        resp_503 = MagicMock()
+        resp_503.status_code = 503
+        resp_429 = MagicMock()
+        resp_429.status_code = 429
+        resp_200 = MagicMock()
+        resp_200.status_code = 200
+        resp_200.headers = {}
+        resp_200.iter_content.return_value = [b'{"ok": true}']
+        mock_post.side_effect = [resp_503, resp_429, resp_200]
+
+        resp = safe_request_post(
+            "https://example.com/graphql",
+            json_data={"query": "{ test }"},
+            max_retries=3,
+            backoff_seconds=0.2,
+        )
+        self.assertIs(resp, resp_200)
+        self.assertEqual(mock_post.call_count, 3)
+        self.assertEqual(mock_sleep.call_count, 2)
+
+    @patch("scraper.time.sleep")
+    @patch("scraper.requests.get")
+    def test_safe_request_get_exhausted_retries_raises_timeout(self, mock_get, mock_sleep):
+        import requests as req
+
+        mock_get.side_effect = req.Timeout("persistent timeout")
+
+        with self.assertRaises(req.Timeout):
+            safe_request_get("https://example.com/down", max_retries=3, backoff_seconds=0.1)
+
+        self.assertEqual(mock_get.call_count, 3)
+        self.assertEqual(mock_sleep.call_count, 2)
+
+    @patch("scraper.time.sleep")
+    @patch("scraper.requests.post")
+    def test_safe_request_post_exhausted_retries_raises_http_error(self, mock_post, mock_sleep):
+        import requests as req
+
+        resp_503 = MagicMock()
+        resp_503.status_code = 503
+        resp_503.raise_for_status.side_effect = req.HTTPError("503 Service Unavailable")
+        mock_post.return_value = resp_503
+
+        with self.assertRaises(req.HTTPError):
+            safe_request_post("https://example.com/down", json_data={}, max_retries=3, backoff_seconds=0.1)
+
+        self.assertEqual(mock_post.call_count, 3)
+        self.assertEqual(mock_sleep.call_count, 2)
+
+    @patch("scraper.time.sleep")
+    @patch("scraper.requests.get")
+    def test_safe_request_get_no_retry_on_client_404(self, mock_get, mock_sleep):
+        import requests as req
+
+        resp_404 = MagicMock()
+        resp_404.status_code = 404
+        resp_404.raise_for_status.side_effect = req.HTTPError("404 Not Found")
+        mock_get.return_value = resp_404
+
+        with self.assertRaises(req.HTTPError):
+            safe_request_get("https://example.com/missing", max_retries=3, backoff_seconds=0.1)
+
+        self.assertEqual(mock_get.call_count, 1)
+        mock_sleep.assert_not_called()
 
 
 if __name__ == "__main__":
