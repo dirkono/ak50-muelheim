@@ -3660,9 +3660,16 @@ function buildOpponentScoutingList(groupData) {
     if (!groupData || !Array.isArray(groupData.teams)) return [];
     const { exactProfiles, byBase } = collectHistoricalClubProfiles();
 
-    const opponents = groupData.teams.filter(t => !(t.club || '').toLowerCase().includes('mülheim'));
-    return opponents.map(t => {
+    // Eigenes Mülheimer Team als Vergleichsbasis ganz oben, gefolgt von allen Ligagegnern
+    const orderedTeams = [...groupData.teams].sort((a, b) => {
+        const aOwn = (a.club || '').toLowerCase().includes('mülheim') ? 0 : 1;
+        const bOwn = (b.club || '').toLowerCase().includes('mülheim') ? 0 : 1;
+        return aOwn - bOwn;
+    });
+
+    return orderedTeams.map(t => {
         const clubName = String(t.club || '').trim();
+        const isOwnTeam = clubName.toLowerCase().includes('mülheim');
         const normKey = normalizeClubName(clubName);
         const baseKey = getClubBaseName(clubName);
 
@@ -3670,6 +3677,7 @@ function buildOpponentScoutingList(groupData) {
         if (exact) {
             return {
                 clubName,
+                isOwnTeam,
                 matchType: 'exact',
                 profile: exact,
             };
@@ -3686,6 +3694,7 @@ function buildOpponentScoutingList(groupData) {
             });
             return {
                 clubName,
+                isOwnTeam,
                 matchType: 'club_ref',
                 profile: refs[0],
             };
@@ -3693,6 +3702,7 @@ function buildOpponentScoutingList(groupData) {
 
         return {
             clubName,
+            isOwnTeam,
             matchType: 'new',
             profile: null,
         };
@@ -3720,14 +3730,19 @@ function renderOpponentScouting(groupData) {
     }
     const isExpanded = Boolean(scoutingExpandedState[stateKey]);
 
-    const exactCount = list.filter(x => x.matchType === 'exact').length;
-    const refCount = list.filter(x => x.matchType === 'club_ref').length;
-    const newCount = list.filter(x => x.matchType === 'new').length;
+    const opponentsOnly = list.filter(x => !x.isOwnTeam);
+    const exactCount = opponentsOnly.filter(x => x.matchType === 'exact').length;
+    const refCount = opponentsOnly.filter(x => x.matchType === 'club_ref').length;
+    const newCount = opponentsOnly.filter(x => x.matchType === 'new').length;
 
     const summaryParts = [];
-    if (exactCount > 0) summaryParts.push(`${exactCount} bekannt`);
-    if (refCount > 0) summaryParts.push(`${refCount} Club-Ref.`);
-    if (newCount > 0) summaryParts.push(`${newCount} neu`);
+    if (refCount === 0 && newCount === 0 && exactCount > 0) {
+        summaryParts.push(`${list.length} Teams`);
+    } else {
+        if (exactCount > 0) summaryParts.push(`${exactCount} bekannt`);
+        if (refCount > 0) summaryParts.push(`${refCount} Club-Ref.`);
+        if (newCount > 0) summaryParts.push(`${newCount} neu`);
+    }
 
     container.replaceChildren();
     container.classList.remove('hidden');
@@ -3766,27 +3781,38 @@ function renderOpponentScouting(groupData) {
         body.id = 'opponentScoutingList';
 
         list.forEach(item => {
-            const boxCls = item.matchType === 'exact'
-                ? 'rounded-lg p-2.5 border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40'
-                : item.matchType === 'club_ref'
-                    ? 'rounded-lg p-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80'
-                    : 'rounded-lg p-2.5 border border-dashed border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60';
+            const boxCls = item.isOwnTeam
+                ? 'rounded-lg p-2.5 border border-blue-200 dark:border-blue-800/70 border-l-4 border-l-blue-700 bg-blue-50/75 dark:bg-blue-950/40'
+                : item.matchType === 'exact'
+                    ? 'rounded-lg p-2.5 border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40'
+                    : item.matchType === 'club_ref'
+                        ? 'rounded-lg p-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80'
+                        : 'rounded-lg p-2.5 border border-dashed border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60';
             const box = el('div', boxCls);
 
             const topRow = el('div', 'flex items-center justify-between gap-2 flex-wrap');
-            const nameEl = el('div', 'text-xs font-bold text-slate-900 dark:text-white', getShortTeamName(item.clubName));
+            const nameEl = el('div', `text-xs font-bold inline-flex items-center gap-1.5 ${item.isOwnTeam ? 'text-blue-800 dark:text-sky-300' : 'text-slate-900 dark:text-white'}`);
+            nameEl.appendChild(el('span', '', getShortTeamName(item.clubName)));
+            if (item.isOwnTeam) {
+                nameEl.appendChild(svgIcon('flag', 'w-3 h-3 text-blue-700 dark:text-sky-400 shrink-0'));
+            }
             nameEl.title = item.clubName;
             topRow.appendChild(nameEl);
 
+            const rightBadges = el('div', 'inline-flex items-center gap-1 flex-wrap');
+            if (item.isOwnTeam) {
+                rightBadges.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-700 text-white border border-blue-700', 'Eigenes Team'));
+            }
             if (item.matchType === 'exact' && item.profile) {
                 const yrList = item.profile.seasons.map(s => s.year);
                 const yrSpan = yrList.length > 1 ? `${yrList[0]}–${yrList[yrList.length - 1]}` : (yrList[0] || 'Historie');
-                topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60', `Daten ${yrSpan}`));
+                rightBadges.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60', `Daten ${yrSpan}`));
             } else if (item.matchType === 'club_ref') {
-                topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-semibold bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-sky-300 border border-blue-200 dark:border-blue-800/60', 'Club-Referenz'));
+                rightBadges.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-semibold bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-sky-300 border border-blue-200 dark:border-blue-800/60', 'Club-Referenz'));
             } else {
-                topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600', 'Neuer Gegner'));
+                rightBadges.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600', 'Neuer Gegner'));
             }
+            topRow.appendChild(rightBadges);
             box.appendChild(topRow);
 
             if (item.matchType === 'exact' && item.profile) {
@@ -5191,7 +5217,7 @@ def generate_pwa_service_worker(output_dir: Path | str = ".") -> Path:
     sw_code = """// Service Worker für GC Mülheim AK 50 PWA
 // Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v13';
+const CACHE_NAME = 'gcmh-ak50-v14';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
