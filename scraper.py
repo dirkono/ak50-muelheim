@@ -1201,31 +1201,26 @@ class GVNRWScraper:
             </span>
         </div>
 
-        <!-- Header with GC Mülheim Logo (Clean White Style) -->
-        <header class="bg-white dark:bg-slate-800 rounded-xl p-3 sm:p-3.5 mb-2.5 shadow-2xs border border-slate-200 dark:border-slate-700">
-            <div class="flex justify-between items-center gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center -translate-y-0.5 sm:-translate-y-1">
+        <!-- Header with GC Mülheim Logo (Modern Editorial Blue-White Style) -->
+        <header class="bg-white dark:bg-slate-800 rounded-xl px-3.5 py-3 sm:px-4 sm:py-3.5 mb-2.5 shadow-2xs border border-slate-200 dark:border-slate-700">
+            <div class="flex justify-between items-center gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 flex items-center justify-center">
                         <img src="{logo_data_uri}" alt="GC Mülheim Logo" class="w-full h-full object-contain filter drop-shadow-2xs" />
                     </div>
                     <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[10px] font-extrabold uppercase tracking-widest text-blue-700 dark:text-sky-400">GC Mülheim an der Ruhr</span>
-                        </div>
-                        <h1 class="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight truncate">GV NRW &bull; AK 50 Herren</h1>
-                        <p id="subHeaderDesc" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">Ligatabellen &amp; Spieltage &bull; GC Mülheim</p>
+                        <div class="text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-sky-400 leading-none truncate">GC Mülheim an der Ruhr</div>
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-blue-700 dark:text-sky-400 leading-tight mt-0.5 truncate">AK 50 Herren</h1>
+                        <p id="subHeaderDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-medium truncate">1. Mannschaft &middot; Saison 2026</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button id="openShareBtn" title="Seite oder Ansicht teilen" class="bg-blue-50 hover:bg-blue-100 dark:bg-slate-700/80 dark:hover:bg-slate-700 active:scale-95 text-blue-700 dark:text-sky-300 text-xs px-2.5 py-1.5 rounded-lg font-semibold border border-blue-200/80 dark:border-slate-600 flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer">
-                        <svg class="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path>
+                <div class="flex items-center shrink-0">
+                    <button id="openShareBtn" title="Seite oder Ansicht teilen" class="bg-blue-50 hover:bg-blue-100 dark:bg-slate-700/80 dark:hover:bg-slate-700 active:scale-95 text-blue-700 dark:text-sky-300 text-xs px-3 py-1.5 rounded-lg font-semibold border border-blue-200/80 dark:border-slate-600 inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
                         </svg>
                         <span>Teilen</span>
                     </button>
-                    <div class="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] px-2 py-1.5 rounded-md font-medium border border-slate-200 dark:border-slate-600 hidden sm:block">
-                        Liga-Portal
-                    </div>
                 </div>
             </div>
         </header>
@@ -1244,22 +1239,25 @@ class GVNRWScraper:
             <div>
                 <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Mannschaft</span>
                 <div class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-900/60 p-0.5 rounded-lg" id="teamSelector">
-                    <button class="py-1.5 px-2.5 text-xs rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all flex items-center justify-center gap-1.5" data-team="1">⛳ GC Mülheim 1</button>
-                    <button class="py-1.5 px-2.5 text-xs rounded-md text-slate-600 dark:text-slate-300 font-semibold transition-all flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white" data-team="2">⛳ GC Mülheim 2</button>
+                    <button class="py-1.5 px-2.5 text-xs rounded-md bg-white dark:bg-slate-800 text-blue-700 dark:text-sky-400 shadow-2xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer" data-team="1"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg><span>GC Mülheim 1</span></button>
+                    <button class="py-1.5 px-2.5 text-xs rounded-md text-slate-600 dark:text-slate-300 font-semibold transition-all flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white cursor-pointer" data-team="2"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg><span>GC Mülheim 2</span></button>
                 </div>
             </div>
         </div>
 
         <!-- Main Navigation Tabs: Liga & Spieltage vs. Spieler-Ranking vs. Rechner -->
         <div class="grid grid-cols-3 gap-1 p-1 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 mb-2.5 shadow-2xs" id="mainTabBar">
-            <button id="mainTabLiga" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer truncate">
-                🏆 Liga &amp; Spieltage
+            <button id="mainTabLiga" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer truncate">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                <span class="truncate">Liga &amp; Spieltage</span>
             </button>
-            <button id="mainTabMvp" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer truncate">
-                ⭐ Spieler-Ranking
+            <button id="mainTabMvp" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer truncate">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span class="truncate">Spieler-Ranking</span>
             </button>
-            <button id="mainTabCalc" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer truncate">
-                🧮 Rechner
+            <button id="mainTabCalc" type="button" class="py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer truncate">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16.01" y2="18"/></svg>
+                <span class="truncate">Rechner</span>
             </button>
         </div>
 
@@ -1314,7 +1312,7 @@ class GVNRWScraper:
         <!-- Matchdays Grid Section -->
         <div class="flex items-center justify-between mb-2 px-1">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Spieltage &amp; Ergebnisse</h3>
-            <span class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">👉 Tippen für Spielerdetails</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 inline-flex items-center gap-1"><span>Tippen für Spielerdetails</span><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="matchdaysGrid">
             <!-- Dynamisch generiert -->
@@ -1327,7 +1325,7 @@ class GVNRWScraper:
             <div class="bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
                     <div>
-                        <h2 id="mvpTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">⭐ Spieler-Ranking</h2>
+                        <h2 id="mvpTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5"><svg class="w-4 h-4 text-blue-700 dark:text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Spieler-Ranking</span></h2>
                         <p id="mvpSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400">GC Mülheim 1 • Saison 2026</p>
                     </div>
                     <span id="mvpMatchdaysBadge" class="shrink-0 bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-blue-200/80 dark:border-blue-800/60">
@@ -1389,11 +1387,11 @@ class GVNRWScraper:
             <div class="bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2">
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                        <h2 id="calcTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">🧮 Tabellen-Rechner</h2>
+                        <h2 id="calcTitle" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5"><svg class="w-4 h-4 text-blue-700 dark:text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16.01" y2="18"/></svg><span>Tabellen-Rechner</span></h2>
                         <p id="calcSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">GC Mülheim 1 • Saison 2026</p>
                     </div>
-                    <button id="calcResetBtn" type="button" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 active:scale-95 transition-all cursor-pointer">
-                        <span>↺</span>
+                    <button id="calcResetBtn" type="button" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 active:scale-95 transition-all cursor-pointer">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                         <span>Zurücksetzen</span>
                     </button>
                 </div>
@@ -1426,7 +1424,7 @@ class GVNRWScraper:
                 </div>
                 <div id="calcEmptyState" class="hidden p-6 text-center"></div>
                 <div class="px-3 py-2 bg-slate-50 dark:bg-slate-900/40 border-t border-slate-100 dark:border-slate-700/60 text-[10px] text-slate-500 dark:text-slate-400">
-                    Tie-Breaker: Bei Punktgleichheit entscheidet der niedrigere Ø &gt; CR. Max = maximal erreichbare Punkte; 🔒/🛡️/⬇️ = rein rechnerisch über Punkte abgesichert.
+                    Tie-Breaker: Bei Punktgleichheit entscheidet der niedrigere Ø &gt; CR. Max = maximal erreichbare Punkte; Status-Badges markieren rein rechnerisch abgesicherte Plätze.
                 </div>
             </div>
 
@@ -1456,11 +1454,13 @@ class GVNRWScraper:
 
                 <!-- Modal Navigation Tabs -->
                 <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl mb-3.5">
-                    <button class="py-2 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center" id="tabBtnTeams">
-                        🏆 Mannschaftswertung
+                    <button class="py-2 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5" id="tabBtnTeams">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                        <span>Mannschaftswertung</span>
                     </button>
-                    <button class="py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center truncate" id="tabBtnPlayers">
-                        👤 Einzelspieler
+                    <button class="py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all inline-flex items-center justify-center gap-1.5 truncate" id="tabBtnPlayers">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span class="truncate">Einzelspieler</span>
                     </button>
                 </div>
 
@@ -1484,7 +1484,8 @@ class GVNRWScraper:
                         </table>
                     </div>
                     <p class="text-[11px] text-slate-400 dark:text-slate-500 text-center mt-2 flex items-center justify-center gap-1">
-                        <span>👉</span> <span>Tippe auf eine Mannschaft, um deren Einzelspieler zu sehen</span>
+                        <span>Tippe auf eine Mannschaft, um deren Einzelspieler zu sehen</span>
+                        <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                     </p>
                 </div>
 
@@ -1495,11 +1496,13 @@ class GVNRWScraper:
                     </div>
                     <!-- Umschalter für direkten Vergleich (wird nur angezeigt, wenn Gegner gewählt ist) -->
                     <div id="modalCompareToggleBar" class="hidden grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-900/60 rounded-xl mb-2.5">
-                        <button id="btnViewSolo" class="py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center">
-                            👤 Nur Gegner
+                        <button id="btnViewSolo" class="py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <span>Nur Gegner</span>
                         </button>
-                        <button id="btnViewCompare" class="py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white">
-                            ⚔️ Vergleich mit Mülheim
+                        <button id="btnViewCompare" class="py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all inline-flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+                            <span>Vergleich mit Mülheim</span>
                         </button>
                     </div>
                     <div id="modalPlayersList" class="space-y-2">
@@ -1518,7 +1521,8 @@ class GVNRWScraper:
                 <div class="flex justify-between items-start pb-2 border-b border-slate-200 dark:border-slate-700 mb-3">
                     <div>
                         <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                            <span>🔗</span> <span>Ansicht teilen</span>
+                            <svg class="w-4 h-4 text-blue-700 dark:text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                            <span>Ansicht teilen</span>
                         </h3>
                         <p id="shareModalSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">GC Mülheim 1 • Saison 2026</p>
                     </div>
@@ -1541,15 +1545,18 @@ class GVNRWScraper:
                     <div class="pt-1 space-y-1.5">
                         <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Direkt senden</span>
                         <div class="grid grid-cols-2 gap-2">
-                            <button id="shareWhatsAppBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-2xs">
-                                <span>💬</span> <span>WhatsApp</span>
+                            <button id="shareWhatsAppBtn" class="w-full bg-blue-700 hover:bg-blue-800 active:scale-95 text-white text-xs font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-2xs">
+                                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                                <span>WhatsApp</span>
                             </button>
-                            <button id="shareEmailBtn" class="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-2xs">
-                                <span>✉️</span> <span>E-Mail</span>
+                            <button id="shareEmailBtn" class="w-full bg-white dark:bg-slate-700 hover:bg-blue-50 dark:hover:bg-slate-600 active:scale-95 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-slate-600 text-xs font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-2xs">
+                                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                                <span>E-Mail</span>
                             </button>
                         </div>
                         <button id="systemShareBtn" class="w-full bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 text-xs font-semibold py-1.5 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all">
-                            <span>📲</span> <span>System-Teilen</span>
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                            <span>System-Teilen</span>
                         </button>
                     </div>
                 </div>
@@ -1565,7 +1572,7 @@ class GVNRWScraper:
     <!-- Toast Notification for Share / Clipboard -->
     <div id="toastNotification" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-3">
         <div class="bg-slate-900/90 dark:bg-blue-950/90 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg backdrop-blur-md border border-slate-700 dark:border-blue-700/60 flex items-center gap-2">
-            <span id="toastIcon">📋</span>
+            <span id="toastIcon" class="inline-flex items-center shrink-0"></span>
             <span id="toastMessage">Link in die Zwischenablage kopiert!</span>
         </div>
     </div>
@@ -1662,6 +1669,126 @@ function el(tag, classes = '', text = null) {
     if (classes) elem.className = classes;
     if (text !== null && text !== undefined) elem.textContent = text;
     return elem;
+}
+
+// 2a. Einheitliches Lucide-Line-Icon-Set (100% Inline-SVG via currentColor, XSS- & CSP-sicher)
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const LUCIDE_ICONS = {
+    trophy: [
+        ['path', { d: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6' }],
+        ['path', { d: 'M18 9h1.5a2.5 2.5 0 0 0 0-5H18' }],
+        ['path', { d: 'M4 22h16' }],
+        ['path', { d: 'M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22' }],
+        ['path', { d: 'M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22' }],
+        ['path', { d: 'M18 2H6v7a6 6 0 0 0 12 0V2Z' }],
+    ],
+    star: [
+        ['polygon', { points: '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2' }],
+    ],
+    calculator: [
+        ['rect', { x: '4', y: '2', width: '16', height: '20', rx: '2' }],
+        ['line', { x1: '8', y1: '6', x2: '16', y2: '6' }],
+        ['line', { x1: '8', y1: '10', x2: '8.01', y2: '10' }],
+        ['line', { x1: '12', y1: '10', x2: '12.01', y2: '10' }],
+        ['line', { x1: '16', y1: '10', x2: '16.01', y2: '10' }],
+        ['line', { x1: '8', y1: '14', x2: '8.01', y2: '14' }],
+        ['line', { x1: '12', y1: '14', x2: '12.01', y2: '14' }],
+        ['line', { x1: '16', y1: '14', x2: '16.01', y2: '14' }],
+        ['line', { x1: '8', y1: '18', x2: '12', y2: '18' }],
+        ['line', { x1: '16', y1: '18', x2: '16.01', y2: '18' }],
+    ],
+    flag: [
+        ['path', { d: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z' }],
+        ['line', { x1: '4', y1: '22', x2: '4', y2: '15' }],
+    ],
+    target: [
+        ['circle', { cx: '12', cy: '12', r: '10' }],
+        ['circle', { cx: '12', cy: '12', r: '6' }],
+        ['circle', { cx: '12', cy: '12', r: '2' }],
+    ],
+    calendar: [
+        ['rect', { x: '3', y: '4', width: '18', height: '18', rx: '2' }],
+        ['line', { x1: '16', y1: '2', x2: '16', y2: '6' }],
+        ['line', { x1: '8', y1: '2', x2: '8', y2: '6' }],
+        ['line', { x1: '3', y1: '10', x2: '21', y2: '10' }],
+    ],
+    home: [
+        ['path', { d: 'M3 10.5 12 3l9 7.5' }],
+        ['path', { d: 'M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5' }],
+    ],
+    lock: [
+        ['rect', { x: '3', y: '11', width: '18', height: '11', rx: '2' }],
+        ['path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' }],
+    ],
+    shield: [
+        ['path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }],
+        ['path', { d: 'm9 12 2 2 4-4' }],
+    ],
+    arrowDown: [
+        ['circle', { cx: '12', cy: '12', r: '10' }],
+        ['path', { d: 'M12 8v8' }],
+        ['path', { d: 'm8 12 4 4 4-4' }],
+    ],
+    info: [
+        ['circle', { cx: '12', cy: '12', r: '10' }],
+        ['line', { x1: '12', y1: '16', x2: '12', y2: '12' }],
+        ['line', { x1: '12', y1: '8', x2: '12.01', y2: '8' }],
+    ],
+    chart: [
+        ['line', { x1: '18', y1: '20', x2: '18', y2: '10' }],
+        ['line', { x1: '12', y1: '20', x2: '12', y2: '4' }],
+        ['line', { x1: '6', y1: '20', x2: '6', y2: '14' }],
+    ],
+    user: [
+        ['path', { d: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2' }],
+        ['circle', { cx: '12', cy: '7', r: '4' }],
+    ],
+    compare: [
+        ['path', { d: 'm16 3 4 4-4 4' }],
+        ['path', { d: 'M20 7H4' }],
+        ['path', { d: 'm8 21-4-4 4-4' }],
+        ['path', { d: 'M4 17h16' }],
+    ],
+    refresh: [
+        ['path', { d: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' }],
+        ['path', { d: 'M21 3v5h-5' }],
+        ['path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }],
+        ['path', { d: 'M3 21v-5h5' }],
+    ],
+    link: [
+        ['path', { d: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71' }],
+        ['path', { d: 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' }],
+    ],
+    check: [
+        ['polyline', { points: '20 6 9 17 4 12' }],
+    ],
+    alert: [
+        ['circle', { cx: '12', cy: '12', r: '10' }],
+        ['line', { x1: '12', y1: '8', x2: '12', y2: '12' }],
+        ['line', { x1: '12', y1: '16', x2: '12.01', y2: '16' }],
+    ],
+    chevronRight: [
+        ['polyline', { points: '9 18 15 12 9 6' }],
+    ],
+};
+
+function svgIcon(name, classes = 'w-3.5 h-3.5 shrink-0') {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.85');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', classes);
+    const shapes = LUCIDE_ICONS[name] || LUCIDE_ICONS.info;
+    shapes.forEach(([tag, attrs]) => {
+        const node = document.createElementNS(SVG_NS, tag);
+        Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+        svg.appendChild(node);
+    });
+    return svg;
 }
 
 // 2b. Blocker- & Offline-sicheres Umami Event-Tracking (ohne personenbezogene Daten)
@@ -1829,13 +1956,13 @@ function computeMatchdayRankGap(d) {
             return {
                 isLeader: true,
                 isTied: true,
-                text: `🏆 Tagesführung (Schlaggleich mit ${oppShort})`,
+                text: `Tagesführung (Schlaggleich mit ${oppShort})`,
             };
         }
         return {
             isLeader: true,
             isTied: false,
-            text: `🏆 Tagesführung (+${formatStrokeDiff(diff)} vor ${oppShort})`,
+            text: `Tagesführung (+${formatStrokeDiff(diff)} vor ${oppShort})`,
         };
     }
 
@@ -1860,13 +1987,16 @@ function computeMatchdayRankGap(d) {
 }
 
 // 4. UI-Hilfsfunktionen & Sharing
-function showToast(message, icon = '📋') {
+function showToast(message, iconName = 'check') {
     const toast = document.getElementById('toastNotification');
     const msgEl = document.getElementById('toastMessage');
     const iconEl = document.getElementById('toastIcon');
     if (!toast) return;
     if (msgEl) msgEl.textContent = message;
-    if (iconEl) iconEl.textContent = icon;
+    if (iconEl) {
+        iconEl.replaceChildren();
+        iconEl.appendChild(svgIcon(LUCIDE_ICONS[iconName] ? iconName : 'check', 'w-3.5 h-3.5 text-sky-300 shrink-0'));
+    }
     toast.classList.remove('opacity-0', 'translate-y-3');
     toast.classList.add('opacity-100', 'translate-y-0');
     setTimeout(() => {
@@ -1899,7 +2029,7 @@ function openShareModal() {
     const subTitle = document.getElementById('shareModalSubtitle');
     const input = document.getElementById('shareUrlInput');
     const url = getShareUrl();
-    if (subTitle) subTitle.textContent = `⛳ GC Mülheim ${currentTeam} • Saison ${currentYear}`;
+    if (subTitle) subTitle.textContent = `GC Mülheim ${currentTeam} • Saison ${currentYear}`;
     if (input) input.value = url;
 
     const copyBtn = document.getElementById('copyShareBtn');
@@ -1960,12 +2090,12 @@ function copyShareUrl() {
     copyTextToClipboard(url).then(() => {
         const btn = document.getElementById('copyShareBtn');
         if (btn) btn.textContent = 'Kopiert! ✓';
-        showToast('Link erfolgreich kopiert!', '🔗');
+        showToast('Link erfolgreich kopiert!', 'link');
         setTimeout(() => {
             if (btn) btn.textContent = 'Kopieren';
         }, 2000);
     }).catch(() => {
-        showToast('Kopieren fehlgeschlagen', '⚠️');
+        showToast('Kopieren fehlgeschlagen', 'alert');
     });
 }
 
@@ -2132,8 +2262,8 @@ function switchMainTab(tabName) {
     const secMvp = document.getElementById('mvpViewSection');
     const secCalc = document.getElementById('calcViewSection');
 
-    const activeCls = 'py-2 px-1.5 text-[11px] sm:text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer truncate';
-    const inactiveCls = 'py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all text-center cursor-pointer truncate';
+    const activeCls = 'py-2 px-1.5 text-[11px] sm:text-xs font-bold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer truncate';
+    const inactiveCls = 'py-2 px-1.5 text-[11px] sm:text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer truncate';
 
     if (btnLiga) btnLiga.className = isLiga ? activeCls : inactiveCls;
     if (btnMvp) btnMvp.className = isMvp ? activeCls : inactiveCls;
@@ -2406,25 +2536,29 @@ function computeClinchAnalysis(ctx, assignments) {
         if (isMathOpen) {
             if (bestGuaranteedRank <= rules.promotionSpots) {
                 badge = {
-                    text: `🔒 ${rules.promotionLabel} sicher`,
+                    text: `${rules.promotionLabel} sicher`,
+                    icon: 'lock',
                     tone: 'emerald',
                     kind: 'promotion_clinched',
                 };
             } else if (rules.relegationSpots > 0 && bestPossibleRank > rules.safeCutoffRank) {
                 badge = {
-                    text: '⬇️ Abstieg fix',
+                    text: 'Abstieg fix',
+                    icon: 'arrowDown',
                     tone: 'rose',
                     kind: 'relegation_fixed',
                 };
             } else if (rules.relegationSpots > 0 && bestGuaranteedRank <= rules.safeCutoffRank) {
                 badge = {
-                    text: '🛡️ Klassenerhalt sicher',
+                    text: 'Klassenerhalt sicher',
+                    icon: 'shield',
                     tone: 'blue',
                     kind: 'safety_clinched',
                 };
             } else if (rules.relegationSpots === 0 && bestPossibleRank > rules.promotionSpots) {
                 badge = {
                     text: 'Aufstieg nicht mehr möglich',
+                    icon: null,
                     tone: 'slate',
                     kind: 'promotion_eliminated',
                 };
@@ -2493,13 +2627,15 @@ function computeProjectedStandings(ctx, assignments) {
         if (!clinch.isMathOpen) {
             if (projectedRank <= clinch.rules.promotionSpots) {
                 finalBadge = {
-                    text: `🏆 Sim. ${clinch.rules.promotionLabel}`,
+                    text: `Sim. ${clinch.rules.promotionLabel}`,
+                    icon: 'trophy',
                     tone: 'emerald',
                     kind: 'sim_promotion',
                 };
             } else if (clinch.rules.relegationSpots > 0 && projectedRank > clinch.rules.safeCutoffRank) {
                 finalBadge = {
-                    text: '⬇️ Sim. Abstieg',
+                    text: 'Sim. Abstieg',
+                    icon: 'arrowDown',
                     tone: 'rose',
                     kind: 'sim_relegation',
                 };
@@ -2519,7 +2655,7 @@ function resetCalcState() {
     const stateKey = getCalcStateKey(currentYear, currentTeam);
     delete calcSimState[stateKey];
     renderCalcView();
-    showToast('Rechner auf realen Stand zurückgesetzt', '↺');
+    showToast('Rechner auf realen Stand zurückgesetzt', 'refresh');
 }
 
 function renderCalcView() {
@@ -2544,7 +2680,9 @@ function renderCalcView() {
         if (emptyEl) {
             emptyEl.classList.remove('hidden');
             emptyEl.replaceChildren();
-            emptyEl.appendChild(el('div', 'text-2xl mb-1.5', '🧮'));
+            const emptyIcon = el('div', 'flex justify-center mb-2 text-blue-700 dark:text-sky-400');
+            emptyIcon.appendChild(svgIcon('calculator', 'w-7 h-7'));
+            emptyEl.appendChild(emptyIcon);
             emptyEl.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', 'Keine Spieltage zum Simulieren verfügbar'));
             emptyEl.appendChild(el('p', 'text-xs text-slate-500 dark:text-slate-400', `Für GC Mülheim ${currentTeam} (${currentYear}) sind keine spielbaren Termine hinterlegt.`));
         }
@@ -2569,12 +2707,14 @@ function renderCalcView() {
         if (ctx.isCompletedSeason) {
             const lastDayObj = ctx.mdDetails[ctx.simDays[0]];
             const lastDayLabel = lastDayObj?.day_name || ctx.simDays[0];
-            const box = el('div', 'px-2.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/60 text-[11px] text-blue-900 dark:text-sky-200');
-            box.textContent = `ℹ️ Saison ${currentYear} ist bereits beendet – Was-wäre-wenn-Modus für den letzten Spieltag (${lastDayLabel}). Basis („Ist“) sind die Punkte nach dem vorletzten Spieltag.`;
+            const box = el('div', 'px-2.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/60 text-[11px] text-blue-900 dark:text-sky-200 flex items-start gap-2');
+            box.appendChild(svgIcon('info', 'w-3.5 h-3.5 mt-0.5 text-blue-700 dark:text-sky-400 shrink-0'));
+            box.appendChild(el('span', '', `Saison ${currentYear} ist bereits beendet – Was-wäre-wenn-Modus für den letzten Spieltag (${lastDayLabel}). Basis („Ist“) sind die Punkte nach dem vorletzten Spieltag.`));
             noticeEl.appendChild(box);
         } else {
-            const box = el('div', 'px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300');
-            box.textContent = `📅 ${ctx.simDays.length} offene ${ctx.simDays.length === 1 ? 'Spieltag' : 'Spieltage'} (${ctx.teamCount} Pkt für Platz 1 … 1 Pkt für Platz ${ctx.teamCount}). Doppelte Plätze werden automatisch getauscht.`;
+            const box = el('div', 'px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2');
+            box.appendChild(svgIcon('calendar', 'w-3.5 h-3.5 mt-0.5 text-blue-700 dark:text-sky-400 shrink-0'));
+            box.appendChild(el('span', '', `${ctx.simDays.length} offene ${ctx.simDays.length === 1 ? 'Spieltag' : 'Spieltage'} (${ctx.teamCount} Pkt für Platz 1 … 1 Pkt für Platz ${ctx.teamCount}). Doppelte Plätze werden automatisch getauscht.`));
             noticeEl.appendChild(box);
         }
     }
@@ -2589,27 +2729,36 @@ function renderCalcView() {
                 ? `${rules.promotionLabel}: Platz 1 · Klassenerhalt: Top ${rules.safeCutoffRank}`
                 : `${rules.promotionLabel}: Platz 1 · kein Abstieg (${ctx.groupName})`;
             let sumText = '';
-            let sumCls = 'px-2.5 py-2 rounded-lg text-[11px] border ';
+            let sumIcon = 'chart';
+            let sumCls = 'px-2.5 py-2 rounded-lg text-[11px] border flex items-center gap-2 ';
 
             if (mhRow.statusBadge && mhRow.statusBadge.kind === 'promotion_clinched') {
-                sumCls += 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 font-semibold';
-                sumText = `🔒 GC Mülheim ${currentTeam} hat ${rules.promotionLabel === 'Aufstieg' ? 'den Aufstieg' : 'Platz 1'} rechnerisch sicher! (Max: ${mhRow.maxPoints} Pkt)`;
+                sumCls += 'bg-blue-700 dark:bg-blue-800 border-blue-700 dark:border-blue-700 text-white font-semibold';
+                sumIcon = 'lock';
+                sumText = `GC Mülheim ${currentTeam} hat ${rules.promotionLabel === 'Aufstieg' ? 'den Aufstieg' : 'Platz 1'} rechnerisch sicher! (Max: ${mhRow.maxPoints} Pkt)`;
             } else if (mhRow.statusBadge && mhRow.statusBadge.kind === 'safety_clinched') {
                 sumCls += 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800/60 text-blue-900 dark:text-sky-200 font-semibold';
+                sumIcon = 'shield';
                 const prefix = clinchMeta.usePreFinalReference ? 'Vor dem letzten Spieltag: ' : '';
-                sumText = `🛡️ ${prefix}Klassenerhalt für GC Mülheim ${currentTeam} rechnerisch sicher (Max: ${mhRow.maxPoints} Pkt · ${ruleHint}).`;
+                sumText = `${prefix}Klassenerhalt für GC Mülheim ${currentTeam} rechnerisch sicher (Max: ${mhRow.maxPoints} Pkt · ${ruleHint}).`;
             } else if (mhRow.statusBadge && mhRow.statusBadge.kind === 'relegation_fixed') {
-                sumCls += 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 font-semibold';
-                sumText = `⬇️ GC Mülheim ${currentTeam} kann die Nicht-Abstiegsplätze rechnerisch nicht mehr erreichen (Max: ${mhRow.maxPoints} Pkt).`;
+                sumCls += 'bg-slate-100 dark:bg-slate-900/60 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 font-semibold';
+                sumIcon = 'arrowDown';
+                sumText = `GC Mülheim ${currentTeam} kann die Nicht-Abstiegsplätze rechnerisch nicht mehr erreichen (Max: ${mhRow.maxPoints} Pkt).`;
             } else {
                 sumCls += 'bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300';
+                sumIcon = 'chart';
                 const openInfo = clinchMeta.usePreFinalReference
                     ? 'Vor letztem Spieltag'
                     : (clinchMeta.openDaysRemaining > 0 ? `${clinchMeta.openDaysRemaining} unbesetzt` : 'Alle Spieltage simuliert');
-                sumText = `📊 GC Mülheim ${currentTeam}: max. ${mhRow.maxPoints} Pkt (${openInfo}) • ${ruleHint}`;
+                sumText = `GC Mülheim ${currentTeam}: max. ${mhRow.maxPoints} Pkt (${openInfo}) • ${ruleHint}`;
             }
 
-            summaryEl.appendChild(el('div', sumCls, sumText));
+            const sumBox = el('div', sumCls);
+            const iconTone = sumIcon === 'lock' ? 'w-3.5 h-3.5 text-white shrink-0' : 'w-3.5 h-3.5 text-blue-700 dark:text-sky-400 shrink-0';
+            sumBox.appendChild(svgIcon(sumIcon, iconTone));
+            sumBox.appendChild(el('span', '', sumText));
+            summaryEl.appendChild(sumBox);
             summaryEl.classList.remove('hidden');
         } else {
             summaryEl.classList.add('hidden');
@@ -2632,40 +2781,45 @@ function renderCalcView() {
             // Rang + Positionswechsel-Badge
             const tdRank = el('td', 'py-2 px-1.5 text-center align-middle whitespace-nowrap');
             const rankWrap = el('div', 'inline-flex items-center justify-center gap-1');
-            let rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
-            if (row.projectedRank === 1) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300';
-            else if (row.projectedRank === 2) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-800 border border-slate-300';
-            else if (row.projectedRank === 3) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300';
+            let rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300';
+            if (row.projectedRank === 1) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-700 text-white border border-blue-700';
+            else if (row.projectedRank === 2) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-300 dark:border-blue-800';
+            else if (row.projectedRank === 3) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-sky-300 border border-blue-200 dark:border-blue-800/60';
             rankWrap.appendChild(el('span', rankCls, String(row.projectedRank)));
 
             if (row.rankDelta > 0) {
-                rankWrap.appendChild(el('span', 'text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 font-mono', `▲+${row.rankDelta}`));
+                rankWrap.appendChild(el('span', 'text-[10px] font-extrabold text-blue-700 dark:text-sky-400 font-mono', `▲+${row.rankDelta}`));
             } else if (row.rankDelta < 0) {
-                rankWrap.appendChild(el('span', 'text-[10px] font-extrabold text-rose-600 dark:text-rose-400 font-mono', `▼${row.rankDelta}`));
+                rankWrap.appendChild(el('span', 'text-[10px] font-bold text-slate-500 dark:text-slate-400 font-mono', `▼${row.rankDelta}`));
             }
             tdRank.appendChild(rankWrap);
             tr.appendChild(tdRank);
 
-            // Club + Rechnerisch-sicher Badge
+            // Club + Rechnerisch-sicher Badge (rechts neben dem Clubnamen)
             const tdClub = el('td', 'py-2 px-1.5 align-middle');
-            const clubSpan = el('span', 'text-slate-900 dark:text-slate-100 flex items-center gap-1', getShortTeamName(row.club));
+            const clubRow = el('div', 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5');
+            const clubSpan = el('span', 'text-slate-900 dark:text-slate-100 inline-flex items-center gap-1', getShortTeamName(row.club));
             clubSpan.title = row.club;
-            if (isMuelheim) clubSpan.appendChild(el('span', 'text-xs shrink-0', '🏌️‍♂️'));
-            tdClub.appendChild(clubSpan);
+            if (isMuelheim) clubSpan.appendChild(svgIcon('flag', 'w-3 h-3 text-blue-700 dark:text-sky-400 shrink-0'));
+            clubRow.appendChild(clubSpan);
 
             if (row.statusBadge) {
                 let badgeToneCls = 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600';
                 if (row.statusBadge.tone === 'emerald') {
-                    badgeToneCls = 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/80 dark:text-emerald-300 border-emerald-300/80 dark:border-emerald-700/60';
+                    badgeToneCls = 'bg-blue-700 text-white dark:bg-blue-700 dark:text-white border-blue-700';
                 } else if (row.statusBadge.tone === 'blue') {
-                    badgeToneCls = 'bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border-blue-200 dark:border-blue-800/60';
+                    badgeToneCls = 'bg-blue-50 text-blue-800 dark:bg-blue-950/70 dark:text-sky-300 border-blue-200 dark:border-blue-800/60';
                 } else if (row.statusBadge.tone === 'rose') {
-                    badgeToneCls = 'bg-rose-100 text-rose-900 dark:bg-rose-950/80 dark:text-rose-300 border-rose-300/80 dark:border-rose-700/60';
+                    badgeToneCls = 'bg-slate-100 text-slate-700 dark:bg-slate-700/80 dark:text-slate-200 border-slate-300 dark:border-slate-600';
                 }
-                const badgeWrap = el('div', 'mt-0.5');
-                badgeWrap.appendChild(el('span', `inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold border ${badgeToneCls}`, row.statusBadge.text));
-                tdClub.appendChild(badgeWrap);
+                const badgeEl = el('span', `inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold border whitespace-nowrap ${badgeToneCls}`);
+                if (row.statusBadge.icon) {
+                    badgeEl.appendChild(svgIcon(row.statusBadge.icon, 'w-2.5 h-2.5 shrink-0'));
+                }
+                badgeEl.appendChild(el('span', '', row.statusBadge.text));
+                clubRow.appendChild(badgeEl);
             }
+            tdClub.appendChild(clubRow);
             tr.appendChild(tdClub);
 
             // Ist
@@ -2752,7 +2906,7 @@ function renderCalcView() {
             const label = el('div', `text-xs truncate min-w-0 flex items-center gap-1 ${isMuelheim ? 'font-bold text-blue-800 dark:text-sky-300' : 'font-medium text-slate-800 dark:text-slate-200'}`);
             label.appendChild(el('span', 'truncate', getShortTeamName(t.club)));
             label.title = t.club;
-            if (isMuelheim) label.appendChild(el('span', 'text-xs shrink-0', '🏌️‍♂️'));
+            if (isMuelheim) label.appendChild(svgIcon('flag', 'w-3 h-3 text-blue-700 dark:text-sky-400 shrink-0'));
             row.appendChild(label);
 
             const select = el('select', 'shrink-0 min-h-[36px] text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer');
@@ -2856,12 +3010,16 @@ function renderMvpView() {
         tableWrap.classList.add('hidden');
         emptyEl.classList.remove('hidden');
         emptyEl.replaceChildren();
-        emptyEl.appendChild(el('div', 'text-2xl mb-1.5', '⛳'));
+        const mvpEmptyIcon = el('div', 'flex justify-center mb-2 text-blue-700 dark:text-sky-400');
+        mvpEmptyIcon.appendChild(svgIcon('flag', 'w-7 h-7'));
+        emptyEl.appendChild(mvpEmptyIcon);
         emptyEl.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', `Noch keine Spieler-Scores für ${scopeLabel}`));
         emptyEl.appendChild(el('p', 'text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto', `Für GC Mülheim ${currentTeam} liegen im gewählten Zeitraum noch keine gewerteten Runden vor.`));
         if (currentMvpScope !== 'all') {
-            const allBtn = el('button', 'mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white shadow-xs transition-all cursor-pointer', '⭐ All-Time Ranking anzeigen');
+            const allBtn = el('button', 'mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-700 hover:bg-blue-800 text-white shadow-xs transition-all cursor-pointer');
             allBtn.type = 'button';
+            allBtn.appendChild(svgIcon('star', 'w-3.5 h-3.5 shrink-0'));
+            allBtn.appendChild(el('span', '', 'All-Time Ranking anzeigen'));
             allBtn.addEventListener('click', () => setMvpScope('all'));
             emptyEl.appendChild(allBtn);
         }
@@ -2872,8 +3030,6 @@ function renderMvpView() {
     emptyEl.classList.add('hidden');
     tableBody.replaceChildren();
 
-    const medals = ['🥇', '🥈', '🥉'];
-
     filtered.forEach((p, idx) => {
         const rank = idx + 1;
         let rowBg = idx % 2 === 0 ? 'bg-white dark:bg-slate-800' : 'bg-slate-50/75 dark:bg-slate-800/40';
@@ -2883,13 +3039,13 @@ function renderMvpView() {
 
         const tr = el('tr', `${rowBg} transition-colors`);
 
-        // Rang / Medaille
+        // Rang-Kreis (einheitlich im Blau-Weiß-Stil)
         const tdRank = el('td', 'py-2 px-2 text-center align-middle whitespace-nowrap');
-        if (rank <= 3) {
-            tdRank.appendChild(el('span', 'text-sm leading-none', medals[rank - 1]));
-        } else {
-            tdRank.appendChild(el('span', 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300', String(rank)));
-        }
+        let rankBadgeCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300';
+        if (rank === 1) rankBadgeCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-700 text-white border border-blue-700';
+        else if (rank === 2) rankBadgeCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-300 dark:border-blue-800';
+        else if (rank === 3) rankBadgeCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-sky-300 border border-blue-200 dark:border-blue-800/60';
+        tdRank.appendChild(el('span', rankBadgeCls, String(rank)));
         tr.appendChild(tdRank);
 
         // Spielername
@@ -3053,7 +3209,7 @@ function downloadSeasonCalendar() {
     const groupData = GVNRW_DATA[currentYear]?.[currentTeam];
     const ics = buildSeasonIcs(currentYear, currentTeam, groupData);
     if (!ics) {
-        showToast('Keine Spieltagstermine für den Export gefunden', '⚠️');
+        showToast('Keine Spieltagstermine für den Export gefunden', 'alert');
         return;
     }
 
@@ -3067,11 +3223,11 @@ function downloadSeasonCalendar() {
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast(`Spielplan (${ics.count} Spieltage) als .ics gespeichert!`, '📅');
+        showToast(`Spielplan (${ics.count} Spieltage) als .ics gespeichert!`, 'calendar');
         trackEvent('kalender-export', { saison: String(currentYear), team: `GC Mülheim ${currentTeam}` });
     } catch (err) {
         console.error('[App] Fehler beim Kalender-Export:', err);
-        showToast('Kalender-Export fehlgeschlagen', '⚠️');
+        showToast('Kalender-Export fehlgeschlagen', 'alert');
     }
 }
 
@@ -3089,23 +3245,31 @@ function renderNextMatchdayBanner(groupData) {
     const d = upcoming.detail;
     const isHome = isHomeVenueMuelheim(d.venue);
     let countdownText = `in ${upcoming.diffDays} Tagen`;
-    if (upcoming.diffDays === 0) countdownText = 'heute! ⛳';
+    if (upcoming.diffDays === 0) countdownText = 'heute!';
     else if (upcoming.diffDays === 1) countdownText = 'morgen!';
 
     const card = el('div', 'bg-blue-50/90 dark:bg-blue-950/50 rounded-xl p-3 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs');
     const topRow = el('div', 'flex items-center justify-between gap-2 flex-wrap mb-1.5');
 
     const badges = el('div', 'flex items-center gap-1.5 flex-wrap');
-    badges.appendChild(el('span', 'text-[10px] font-extrabold uppercase tracking-wider text-blue-800 dark:text-sky-300', '📅 Nächster Spieltag'));
+    const nextLbl = el('span', 'inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-blue-800 dark:text-sky-300');
+    nextLbl.appendChild(svgIcon('calendar', 'w-3 h-3 shrink-0'));
+    nextLbl.appendChild(el('span', '', 'Nächster Spieltag'));
+    badges.appendChild(nextLbl);
     badges.appendChild(el('span', 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-700 text-white shadow-2xs', countdownText));
     if (isHome) {
-        badges.appendChild(el('span', 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-slate-800 text-blue-800 dark:text-sky-300 border border-blue-200 dark:border-blue-700', '🏠 Heimspiel'));
+        const homeBadge = el('span', 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-slate-800 text-blue-800 dark:text-sky-300 border border-blue-200 dark:border-blue-700');
+        homeBadge.appendChild(svgIcon('home', 'w-3 h-3 shrink-0'));
+        homeBadge.appendChild(el('span', '', 'Heimspiel'));
+        badges.appendChild(homeBadge);
     }
     topRow.appendChild(badges);
 
-    const exportBtn = el('button', 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-blue-100/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-700 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0', '📅 Kalender (.ics)');
+    const exportBtn = el('button', 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-blue-100/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-700 shadow-2xs active:scale-95 transition-all cursor-pointer shrink-0');
     exportBtn.id = 'exportCalendarBtn';
     exportBtn.type = 'button';
+    exportBtn.appendChild(svgIcon('calendar', 'w-3.5 h-3.5 shrink-0'));
+    exportBtn.appendChild(el('span', '', 'Kalender (.ics)'));
     exportBtn.title = `Alle ${upcoming.totalPlayable} Spieltage ${currentYear} als .ics-Datei herunterladen`;
     exportBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -3426,7 +3590,10 @@ function renderOpponentScouting(groupData) {
     headerBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
 
     const headLeft = el('div', 'flex items-center gap-2 min-w-0 flex-wrap');
-    headLeft.appendChild(el('span', 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200', `🎯 Gegner-Scouting (${currentYear})`));
+    const scoutTitle = el('span', 'inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200');
+    scoutTitle.appendChild(svgIcon('target', 'w-3.5 h-3.5 text-blue-700 dark:text-sky-400 shrink-0'));
+    scoutTitle.appendChild(el('span', '', `Gegner-Scouting (${currentYear})`));
+    headLeft.appendChild(scoutTitle);
     if (summaryParts.length > 0) {
         headLeft.appendChild(el('span', 'text-[10px] font-semibold px-2 py-0.2 rounded-full bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60', summaryParts.join(' • ')));
     }
@@ -3452,7 +3619,7 @@ function renderOpponentScouting(groupData) {
             const boxCls = item.matchType === 'exact'
                 ? 'rounded-lg p-2.5 border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40'
                 : item.matchType === 'club_ref'
-                    ? 'rounded-lg p-2.5 border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/40 dark:bg-amber-950/20'
+                    ? 'rounded-lg p-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80'
                     : 'rounded-lg p-2.5 border border-dashed border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60';
             const box = el('div', boxCls);
 
@@ -3466,9 +3633,9 @@ function renderOpponentScouting(groupData) {
                 const yrSpan = yrList.length > 1 ? `${yrList[0]}–${yrList[yrList.length - 1]}` : (yrList[0] || 'Historie');
                 topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60', `Daten ${yrSpan}`));
             } else if (item.matchType === 'club_ref') {
-                topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/60', 'Club-Referenz'));
+                topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-semibold bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-sky-300 border border-blue-200 dark:border-blue-800/60', 'Club-Referenz'));
             } else {
-                topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600', '🆕 Neuer Gegner'));
+                topRow.appendChild(el('span', 'px-1.5 py-0.2 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600', 'Neuer Gegner'));
             }
             box.appendChild(topRow);
 
@@ -3498,10 +3665,10 @@ function renderOpponentScouting(groupData) {
                     topWrap.appendChild(el('div', 'text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 mb-1', 'Stärkste Spieler (Ø > CR)'));
                     const chips = el('div', 'flex flex-wrap gap-1');
                     p.topPlayers.forEach((pl, pIdx) => {
-                        const medal = pIdx === 0 ? '🥇' : (pIdx === 1 ? '🥈' : '🥉');
                         const scoreStr = (pl.avgCr > 0 ? '+' : '') + pl.avgCr.toFixed(1).replace('.', ',');
                         const chip = el('span', 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200');
-                        chip.appendChild(el('span', '', `${medal} ${pl.name}`));
+                        chip.appendChild(el('span', 'font-mono font-bold text-blue-700 dark:text-sky-400', `#${pIdx + 1}`));
+                        chip.appendChild(el('span', '', pl.name));
                         chip.appendChild(el('span', 'font-mono font-bold text-blue-700 dark:text-sky-400', scoreStr));
                         chip.appendChild(el('span', 'text-slate-400', `(${pl.rounds})`));
                         chips.appendChild(chip);
@@ -3512,15 +3679,15 @@ function renderOpponentScouting(groupData) {
             } else if (item.matchType === 'club_ref' && item.profile) {
                 const ref = item.profile;
                 const refYrs = ref.seasons.map(s => s.year).join('/');
-                const note = el('p', 'mt-1 text-[11px] text-amber-900 dark:text-amber-200', `Keine Direktdaten für ${getShortTeamName(item.clubName)} – anderes Team desselben Clubs: ${getShortTeamName(ref.clubName)} (${refYrs}).`);
+                const note = el('p', 'mt-1 text-[11px] text-slate-600 dark:text-slate-300', `Keine Direktdaten für ${getShortTeamName(item.clubName)} – anderes Team desselben Clubs: ${getShortTeamName(ref.clubName)} (${refYrs}).`);
                 box.appendChild(note);
 
                 const kpiRow = el('div', 'mt-1.5 flex flex-wrap gap-1.5 text-[10px] text-slate-600 dark:text-slate-300');
                 if (ref.avgCr !== null) {
-                    kpiRow.appendChild(el('span', 'px-2 py-0.5 rounded bg-white/80 dark:bg-slate-800 border border-amber-200/70 dark:border-amber-800/50 font-mono', `Ref. Ø > CR: ${ref.avgCr.toFixed(1).replace('.', ',')}`));
+                    kpiRow.appendChild(el('span', 'px-2 py-0.5 rounded bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 font-mono', `Ref. Ø > CR: ${ref.avgCr.toFixed(1).replace('.', ',')}`));
                 }
                 if (ref.avgHcp !== null) {
-                    kpiRow.appendChild(el('span', 'px-2 py-0.5 rounded bg-white/80 dark:bg-slate-800 border border-amber-200/70 dark:border-amber-800/50 font-mono', `Ref. Ø HCP: ${ref.avgHcp.toFixed(1).replace('.', ',')}`));
+                    kpiRow.appendChild(el('span', 'px-2 py-0.5 rounded bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 font-mono', `Ref. Ø HCP: ${ref.avgHcp.toFixed(1).replace('.', ',')}`));
                 }
                 box.appendChild(kpiRow);
             } else {
@@ -3567,7 +3734,7 @@ function renderView() {
     if (groupTitleEl) groupTitleEl.textContent = `${groupName} (${currentYear})`;
 
     const subDescEl = document.getElementById('subHeaderDesc');
-    if (subDescEl) subDescEl.textContent = `AK 50 Herren ${currentYear} • GC Mülheim ${currentTeam}`;
+    if (subDescEl) subDescEl.textContent = `${currentTeam}. Mannschaft · Saison ${currentYear}`;
 
     const teams = groupData.teams || [];
     const muelheimTeam = teams.find(t => (t.club || '').toLowerCase().includes('mülheim'));
@@ -3596,10 +3763,10 @@ function renderView() {
 
             // Rang
             const tdRank = el('td', 'py-2 px-2 text-center align-middle');
-            let rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
-            if (t.rank === '1' || t.rank === 1) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300';
-            else if (t.rank === '2' || t.rank === 2) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-800 border border-slate-300';
-            else if (t.rank === '3' || t.rank === 3) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300';
+            let rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300';
+            if (t.rank === '1' || t.rank === 1) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-700 text-white border border-blue-700';
+            else if (t.rank === '2' || t.rank === 2) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-900 dark:bg-blue-950/80 dark:text-sky-300 border border-blue-300 dark:border-blue-800';
+            else if (t.rank === '3' || t.rank === 3) rankCls = 'inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-sky-300 border border-blue-200 dark:border-blue-800/60';
             tdRank.appendChild(el('span', rankCls, String(t.rank || '-')));
             tr.appendChild(tdRank);
 
@@ -3608,7 +3775,7 @@ function renderView() {
             const clubHeader = el('div', 'font-medium text-slate-900 dark:text-slate-100 flex items-center justify-between');
             const clubTitle = el('span', 'flex items-center gap-1', t.club || '-');
             if (isMuelheim) {
-                clubTitle.appendChild(el('span', 'text-xs', ' 🏌️‍♂️'));
+                clubTitle.appendChild(svgIcon('flag', 'w-3 h-3 text-blue-700 dark:text-sky-400 shrink-0'));
             }
             clubHeader.appendChild(clubTitle);
 
@@ -3672,8 +3839,8 @@ function renderView() {
             } else {
                 noteText = `Spielplan-Besonderheit (${groupName}): Enthält nachgeholte Spieltage: ${rescheduledList.join(', ')}. Alle Punkte fließen vollständig in das Endergebnis ein.`;
             }
-            const box = el('div', 'px-4 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200/70 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2');
-            box.appendChild(el('span', 'text-base leading-none', 'ℹ️'));
+            const box = el('div', 'px-4 py-2.5 bg-blue-50/70 dark:bg-blue-950/40 border-t border-blue-200/70 dark:border-blue-800/50 text-xs text-blue-900 dark:text-sky-200 flex items-start gap-2');
+            box.appendChild(svgIcon('info', 'w-4 h-4 mt-0.5 text-blue-700 dark:text-sky-400 shrink-0'));
             box.appendChild(el('div', '', noteText));
             noticeContainer.appendChild(box);
         }
@@ -3713,7 +3880,7 @@ function renderView() {
             if (d.is_canceled && d.linked_rescheduled_day) {
                 cardClass = 'bg-blue-50/40 dark:bg-blue-950/20 border-2 border-blue-500 shadow-xs hover:border-blue-600';
             } else if (d.is_canceled) {
-                cardClass = 'bg-amber-50/40 dark:bg-amber-950/20 border-dashed border-amber-300 dark:border-amber-700/60 opacity-85 hover:border-amber-400';
+                cardClass = 'bg-slate-50/80 dark:bg-slate-900/40 border-dashed border-slate-300 dark:border-slate-600 opacity-85 hover:border-blue-400';
             } else if (d.is_rescheduled) {
                 cardClass = 'bg-white dark:bg-slate-800 border-2 border-blue-400 dark:border-blue-600 shadow-xs hover:border-blue-500';
             }
@@ -3728,13 +3895,19 @@ function renderView() {
             if (d.is_canceled && d.linked_rescheduled_day) {
                 const wrap = el('div', 'flex items-center gap-2 flex-wrap');
                 wrap.appendChild(el('span', 'font-extrabold text-sm text-slate-900 dark:text-white', d.day_name));
-                wrap.appendChild(el('span', 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-600 text-white shadow-xs', '🔄 Nachholer am 19.09.'));
+                const rBadge = el('span', 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-700 text-white shadow-xs');
+                rBadge.appendChild(svgIcon('refresh', 'w-3 h-3 shrink-0'));
+                rBadge.appendChild(el('span', '', 'Nachholer am 19.09.'));
+                wrap.appendChild(rBadge);
                 titleWrap.appendChild(wrap);
             } else if (d.is_rescheduled) {
                 const wrap = el('div', 'flex items-center gap-2 flex-wrap');
                 const canceledLabel = d.linked_canceled_day ? ` (Nachholer für ${d.linked_canceled_day})` : '';
                 wrap.appendChild(el('span', 'font-extrabold text-sm text-slate-900 dark:text-white', `${d.day_name}${canceledLabel}`));
-                wrap.appendChild(el('span', 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-600 text-white shadow-xs', '🔄 Nachholspieltag'));
+                const rBadge = el('span', 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-700 text-white shadow-xs');
+                rBadge.appendChild(svgIcon('refresh', 'w-3 h-3 shrink-0'));
+                rBadge.appendChild(el('span', '', 'Nachholspieltag'));
+                wrap.appendChild(rBadge);
                 titleWrap.appendChild(wrap);
             } else {
                 titleWrap.appendChild(el('span', 'font-bold text-sm text-slate-900 dark:text-white', d.day_name));
@@ -3744,11 +3917,11 @@ function renderView() {
             const dateWrap = el('div');
             if (d.is_canceled && d.linked_rescheduled_day) {
                 const rDiv = el('div', 'text-right');
-                rDiv.appendChild(el('span', 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border border-amber-300', 'Urspr. 02.05. ausgefallen'));
+                rDiv.appendChild(el('span', 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600', 'Urspr. 02.05. ausgefallen'));
                 rDiv.appendChild(el('div', 'text-xs text-blue-600 dark:text-blue-400 font-bold font-mono mt-0.5', 'gespielt 19.09.'));
                 dateWrap.appendChild(rDiv);
             } else if (d.is_canceled) {
-                dateWrap.appendChild(el('span', 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border border-amber-300', 'Ausgefallen'));
+                dateWrap.appendChild(el('span', 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600', 'Ausgefallen'));
                 if (d.date) {
                     dateWrap.appendChild(el('span', 'text-[11px] text-slate-400 line-through font-mono ml-1', ` ${d.date}`));
                 }
@@ -3766,15 +3939,22 @@ function renderView() {
 
             const bottomRow = el('div', 'flex justify-between items-center pt-2.5 border-t border-slate-100 dark:border-slate-700');
             bottomRow.appendChild(el('span', 'text-xs font-bold text-blue-700 dark:text-sky-400', scoreText));
-            bottomRow.appendChild(el('span', 'text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1 font-medium', 'Details ➜'));
+            const detailsHint = el('span', 'text-xs text-slate-400 dark:text-slate-500 inline-flex items-center gap-0.5 font-medium');
+            detailsHint.appendChild(el('span', '', 'Details'));
+            detailsHint.appendChild(svgIcon('chevronRight', 'w-3.5 h-3.5 shrink-0'));
+            bottomRow.appendChild(detailsHint);
             card.appendChild(bottomRow);
 
             const gapInfo = computeMatchdayRankGap(d);
             if (gapInfo) {
                 const gapCls = gapInfo.isLeader
-                    ? 'mt-2 px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60 truncate'
-                    : 'mt-2 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100/90 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 truncate';
-                const gapLine = el('div', gapCls, gapInfo.text);
+                    ? 'mt-2 px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60 flex items-center gap-1.5 min-w-0'
+                    : 'mt-2 px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100/90 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center gap-1.5 min-w-0';
+                const gapLine = el('div', gapCls);
+                if (gapInfo.isLeader) {
+                    gapLine.appendChild(svgIcon('trophy', 'w-3 h-3 text-blue-700 dark:text-sky-400 shrink-0'));
+                }
+                gapLine.appendChild(el('span', 'truncate', gapInfo.text));
                 gapLine.title = gapInfo.text;
                 card.appendChild(gapLine);
             }
@@ -3820,12 +4000,18 @@ function openMatchdayModal(dayKey) {
         bannerBox.replaceChildren();
         if (d.is_canceled && d.linked_rescheduled_day) {
             const b = el('div', 'mb-3 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200');
-            b.appendChild(el('div', 'font-extrabold flex items-center gap-1 mb-1', '🔄 Spieltag wurde nachgeholt!'));
+            const bTitle = el('div', 'font-extrabold flex items-center gap-1.5 mb-1');
+            bTitle.appendChild(svgIcon('refresh', 'w-3.5 h-3.5 text-blue-700 dark:text-sky-400 shrink-0'));
+            bTitle.appendChild(el('span', '', 'Spieltag wurde nachgeholt!'));
+            b.appendChild(bTitle);
             b.appendChild(el('p', '', 'Dieser Spieltag war ursprünglich für den 02.05.2026 angesetzt, musste jedoch wetterbedingt abgesagt werden. Er wurde am 19.09.2026 im GC Essen-Heidhausen nachgeholt. Die hier angezeigten Ergebnisse und Punkte stammen von diesem Nachholtermin.'));
             bannerBox.appendChild(b);
         } else if (d.is_canceled) {
-            const b = el('div', 'mb-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200');
-            b.appendChild(el('div', 'font-bold flex items-center gap-1 mb-1', '⚠️ Spieltag ausgefallen / entfallen'));
+            const b = el('div', 'mb-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-900/60 border border-slate-300 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200');
+            const bTitle = el('div', 'font-bold flex items-center gap-1.5 mb-1');
+            bTitle.appendChild(svgIcon('info', 'w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0'));
+            bTitle.appendChild(el('span', '', 'Spieltag ausgefallen / entfallen'));
+            b.appendChild(bTitle);
             b.appendChild(el('p', '', 'Dieser Spieltag wurde nicht ausgetragen.'));
             bannerBox.appendChild(b);
         }
@@ -3859,9 +4045,14 @@ function renderModalTeams(d) {
         gapBanner.replaceChildren();
         if (gapInfo) {
             const boxCls = gapInfo.isLeader
-                ? 'px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60 flex items-center justify-between gap-2'
-                : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2';
-            gapBanner.appendChild(el('div', boxCls, gapInfo.text));
+                ? 'px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-sky-300 border border-blue-200/80 dark:border-blue-800/60 flex items-center gap-1.5'
+                : 'px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center gap-1.5';
+            const box = el('div', boxCls);
+            if (gapInfo.isLeader) {
+                box.appendChild(svgIcon('trophy', 'w-3.5 h-3.5 text-blue-700 dark:text-sky-400 shrink-0'));
+            }
+            box.appendChild(el('span', '', gapInfo.text));
+            gapBanner.appendChild(box);
             gapBanner.classList.remove('hidden');
         } else {
             gapBanner.classList.add('hidden');
@@ -3899,15 +4090,15 @@ function renderModalTeams(d) {
         const tdName = el('td', 'py-2.5 px-2.5 font-medium text-slate-900 dark:text-white flex items-center gap-1.5');
         tdName.appendChild(el('span', '', r.team_name || '-'));
         if (isMuelheim) {
-            tdName.appendChild(el('span', 'text-xs shrink-0', '🏌️‍♂️'));
+            tdName.appendChild(svgIcon('flag', 'w-3 h-3 text-blue-700 dark:text-sky-400 shrink-0'));
         }
         tr.appendChild(tdName);
 
         tr.appendChild(el('td', 'py-2.5 px-2.5 text-right font-mono text-slate-700 dark:text-slate-300', String(r.score != null ? r.score : '-')));
         tr.appendChild(el('td', 'py-2.5 px-2.5 text-right font-bold text-blue-700 dark:text-sky-400', r.points ? `${r.points} Pkt` : '-'));
 
-        const tdArrow = el('td', 'py-2.5 px-1 text-center text-slate-400 dark:text-slate-500 text-xs');
-        tdArrow.appendChild(el('span', 'inline-block transition-transform', '➜'));
+        const tdArrow = el('td', 'py-2.5 px-1 text-center text-slate-400 dark:text-slate-500');
+        tdArrow.appendChild(svgIcon('chevronRight', 'w-3.5 h-3.5 mx-auto'));
         tr.appendChild(tdArrow);
 
         tr.addEventListener('click', () => {
@@ -3949,11 +4140,11 @@ function renderScorecardTables(pars, scores) {
         }
         const diff = score - par;
         let badgeCls = 'text-slate-800 dark:text-slate-200 font-medium';
-        if (diff <= -2) badgeCls = 'bg-amber-200 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-extrabold px-1 rounded';
-        else if (diff === -1) badgeCls = 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold px-1 rounded';
+        if (diff <= -2) badgeCls = 'bg-blue-700 text-white font-extrabold px-1 rounded';
+        else if (diff === -1) badgeCls = 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-sky-300 font-bold px-1 rounded';
         else if (diff === 0) badgeCls = 'text-slate-700 dark:text-slate-300';
         else if (diff === 1) badgeCls = 'text-slate-900 dark:text-slate-100 font-semibold';
-        else badgeCls = 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 font-semibold px-1 rounded';
+        else badgeCls = 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 font-semibold px-1 rounded';
         td.appendChild(el('span', badgeCls, String(score)));
         return td;
     }
@@ -4032,10 +4223,13 @@ function renderModalPlayers(d, teamName) {
     const shortName = getShortTeamName(teamName);
 
     if (tabBtnPlayers) {
+        tabBtnPlayers.replaceChildren();
         if (!isMuelheim && currentModalViewMode === 'compare') {
-            tabBtnPlayers.textContent = `⚔️ Mülheim vs. ${shortName}`;
+            tabBtnPlayers.appendChild(svgIcon('compare', 'w-3.5 h-3.5 shrink-0'));
+            tabBtnPlayers.appendChild(el('span', 'truncate', `Mülheim vs. ${shortName}`));
         } else {
-            tabBtnPlayers.textContent = `👤 Einzelspieler (${shortName})`;
+            tabBtnPlayers.appendChild(svgIcon('user', 'w-3.5 h-3.5 shrink-0'));
+            tabBtnPlayers.appendChild(el('span', 'truncate', `Einzelspieler (${shortName})`));
         }
     }
 
@@ -4077,11 +4271,11 @@ function renderModalPlayers(d, teamName) {
         if (btnSolo && btnComp) {
             const isComp = (currentModalViewMode === 'compare');
             btnSolo.className = !isComp
-                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
-                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white cursor-pointer';
+                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer'
+                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all inline-flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white cursor-pointer';
             btnComp.className = isComp
-                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center cursor-pointer'
-                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white cursor-pointer';
+                ? 'py-1.5 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer'
+                : 'py-1.5 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all inline-flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white cursor-pointer';
         }
 
         if (currentModalViewMode === 'compare') {
@@ -4113,7 +4307,9 @@ function renderModalPlayers(d, teamName) {
 
     if (players.length === 0) {
         const emptyBox = el('div', 'p-6 text-center bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 my-2');
-        emptyBox.appendChild(el('div', 'text-2xl mb-1.5', '⛳'));
+        const emptyIco = el('div', 'flex justify-center mb-2 text-blue-700 dark:text-sky-400');
+        emptyIco.appendChild(svgIcon('flag', 'w-7 h-7'));
+        emptyBox.appendChild(emptyIco);
         emptyBox.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', 'Noch keine Einzelspieler-Daten verfügbar'));
         emptyBox.appendChild(el('p', 'text-slate-500 dark:text-slate-400', `Für ${teamName} liegen an diesem Spieltag keine Einzelergebnisse vor.`));
         playersList.appendChild(emptyBox);
@@ -4219,7 +4415,9 @@ function renderModalComparison(d, oppTeamName) {
 
     if (mulPlayers.length === 0 || oppPlayers.length === 0) {
         const emptyBox = el('div', 'p-6 text-center bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 my-2');
-        emptyBox.appendChild(el('div', 'text-2xl mb-1.5', '⛳'));
+        const emptyIco = el('div', 'flex justify-center mb-2 text-blue-700 dark:text-sky-400');
+        emptyIco.appendChild(svgIcon('flag', 'w-7 h-7'));
+        emptyBox.appendChild(emptyIco);
         emptyBox.appendChild(el('div', 'font-bold text-slate-800 dark:text-slate-200 text-sm mb-1', 'Kein direkter Vergleich möglich'));
         emptyBox.appendChild(el('p', 'text-slate-500 dark:text-slate-400', 'Für mindestens eine der Mannschaften liegen an diesem Spieltag keine Einzelspieler-Ergebnisse vor.'));
         container.appendChild(emptyBox);
@@ -4319,7 +4517,10 @@ function renderModalComparison(d, oppTeamName) {
 
     const splitsCard = el('div', 'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3 shadow-2xs');
     const splitsHeader = el('div', 'flex items-center justify-between border-b border-slate-100 dark:border-slate-700/60 pb-1.5 mb-2');
-    splitsHeader.appendChild(el('span', 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200', '📊 Team-Splits (Top 5 gewertet)'));
+    const splitsTitle = el('span', 'inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200');
+    splitsTitle.appendChild(svgIcon('chart', 'w-3.5 h-3.5 text-blue-700 dark:text-sky-400 shrink-0'));
+    splitsTitle.appendChild(el('span', '', 'Team-Splits (Top 5 gewertet)'));
+    splitsHeader.appendChild(splitsTitle);
     splitsHeader.appendChild(el('span', 'text-[10px] text-slate-400', `${mulShort} vs. ${oppShort}`));
     splitsCard.appendChild(splitsHeader);
 
@@ -4377,7 +4578,10 @@ function renderModalComparison(d, oppTeamName) {
     // C. Positions-Duelle (#1 bis #6)
     // =========================================================================
     const duellHeader = el('div', 'flex items-center justify-between pt-1');
-    duellHeader.appendChild(el('span', 'text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200', '⚔️ Positions-Duelle (#1 bis #6)'));
+    const duellTitle = el('span', 'inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200');
+    duellTitle.appendChild(svgIcon('compare', 'w-3.5 h-3.5 text-blue-700 dark:text-sky-400 shrink-0'));
+    duellTitle.appendChild(el('span', '', 'Positions-Duelle (#1 bis #6)'));
+    duellHeader.appendChild(duellTitle);
     duellHeader.appendChild(el('span', 'text-[10px] text-slate-400', 'Tippen für Scorekarten'));
     container.appendChild(duellHeader);
 
@@ -4517,13 +4721,13 @@ function switchModalTab(tabName) {
 
     if (tabTeams) {
         tabTeams.className = isTeams
-            ? 'py-2 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center'
-            : 'py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white';
+            ? 'py-2 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5'
+            : 'py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all inline-flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white';
     }
     if (tabPlayers) {
         tabPlayers.className = !isTeams
-            ? 'py-2 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all text-center'
-            : 'py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all text-center hover:text-slate-900 dark:hover:text-white';
+            ? 'py-2 px-2 text-xs font-semibold rounded-lg bg-blue-700 text-white shadow-xs transition-all inline-flex items-center justify-center gap-1.5 truncate'
+            : 'py-2 px-2 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 transition-all inline-flex items-center justify-center gap-1.5 hover:text-slate-900 dark:hover:text-white truncate';
     }
     if (contentTeams) contentTeams.classList.toggle('hidden', !isTeams);
     if (contentPlayers) contentPlayers.classList.toggle('hidden', isTeams);
@@ -4837,7 +5041,7 @@ def generate_pwa_service_worker(output_dir: Path | str = ".") -> Path:
     sw_code = """// Service Worker für GC Mülheim AK 50 PWA
 // Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v9';
+const CACHE_NAME = 'gcmh-ak50-v12';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',

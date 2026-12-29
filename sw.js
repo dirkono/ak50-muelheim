@@ -1,7 +1,7 @@
 // Service Worker für GC Mülheim AK 50 PWA
 // Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v9';
+const CACHE_NAME = 'gcmh-ak50-v12';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
