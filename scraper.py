@@ -3353,8 +3353,122 @@ function toggleAllTableMatchdays() {
 }
 
 // 4c. Gegner-Scouting aus historischen Daten (2024–2026+)
+// Einmalig aus dem offiziellen GV-NRW-2026-Archiv erfasste Vorjahresdaten für neue 2027-Ligagegner
+// (hält den regulären Scraper schlank; live 2027-Ergebnisse werden automatisch ergänzt)
+const EXTERNAL_SCOUTING_2026 = {
+    'hösel 1': {
+        clubName: 'Hösel 1',
+        groupName: 'Liga 1.B',
+        year: '2026',
+        rank: '4',
+        points: 6,
+        avgCr: 38.6,
+        avgHcp: 3.6,
+        hcpRounds: 23,
+        topPlayers: [
+            { name: 'Werner Bellgardt', avgCr: 7.0, rounds: 4 },
+            { name: 'Christian Niesing', avgCr: 7.2, rounds: 4 },
+            { name: 'Felix Duden', avgCr: 7.2, rounds: 4 },
+        ],
+    },
+    'royal st. barbara´s 1': {
+        clubName: 'Royal St. Barbara´s 1',
+        groupName: 'Liga 1.A',
+        year: '2026',
+        rank: '4',
+        points: 6,
+        avgCr: 49.5,
+        avgHcp: 3.7,
+        hcpRounds: 24,
+        topPlayers: [
+            { name: 'Nigel Brennan', avgCr: 7.0, rounds: 4 },
+            { name: 'Thorsten Bonde', avgCr: 8.4, rounds: 4 },
+            { name: 'Olav Neveling', avgCr: 9.9, rounds: 4 },
+        ],
+    },
+    'lippstadt 1': {
+        clubName: 'Lippstadt 1',
+        groupName: 'Liga 3.A',
+        year: '2026',
+        rank: '1',
+        points: 29,
+        avgCr: 71.7,
+        avgHcp: 8.4,
+        hcpRounds: 36,
+        topPlayers: [
+            { name: 'Andreas Ulrich', avgCr: 11.2, rounds: 5 },
+            { name: 'Sascha Mannheims', avgCr: 11.9, rounds: 6 },
+            { name: 'Ralf Sültrop', avgCr: 12.0, rounds: 4 },
+        ],
+    },
+    'niederrh. gc duisburg': {
+        clubName: 'Niederrh. GC Duisburg',
+        groupName: 'Liga 5.I',
+        year: '2026',
+        rank: '6',
+        points: 4,
+        avgCr: 138.5,
+        avgHcp: 17.2,
+        hcpRounds: 28,
+        topPlayers: [
+            { name: 'Max Knappertsbusch', avgCr: 21.1, rounds: 3 },
+            { name: 'Martin Schroeder-Finckh', avgCr: 23.0, rounds: 5 },
+            { name: 'Kasper Thormod Nielsen', avgCr: 24.2, rounds: 2 },
+        ],
+    },
+    'duvenhof 2': {
+        clubName: 'Duvenhof 2',
+        groupName: 'Liga 5.K',
+        year: '2026',
+        rank: '6',
+        points: 14,
+        avgCr: 104.3,
+        avgHcp: 13.1,
+        hcpRounds: 36,
+        topPlayers: [
+            { name: 'Norbert Spicker', avgCr: 15.1, rounds: 2 },
+            { name: 'Kurt Dewitz', avgCr: 18.9, rounds: 2 },
+            { name: 'Ralf Schroers', avgCr: 19.1, rounds: 4 },
+        ],
+    },
+    'essen-heidhausen 3': {
+        clubName: 'Essen-Heidhausen 3',
+        groupName: 'Liga 6.I',
+        year: '2026',
+        rank: '4',
+        points: 12,
+        avgCr: 138.4,
+        avgHcp: 19.2,
+        hcpRounds: 30,
+        topPlayers: [
+            { name: 'Torsten Marheineke', avgCr: 22.1, rounds: 4 },
+            { name: 'Jörg Zinn', avgCr: 27.9, rounds: 4 },
+            { name: 'Dirk Hottenrott', avgCr: 28.3, rounds: 4 },
+        ],
+    },
+    'srs enterprise 2 (vormals mh-raffelberg)': {
+        clubName: 'SRS Enterprise 2 (vormals MH-Raffelberg)',
+        groupName: 'Liga 6.I',
+        year: '2026',
+        rank: '5',
+        points: 10,
+        avgCr: 162.8,
+        avgHcp: 18.9,
+        hcpRounds: 30,
+        topPlayers: [
+            { name: 'Sven Sonnenschein', avgCr: 27.6, rounds: 4 },
+            { name: 'Axel Höser', avgCr: 30.8, rounds: 2 },
+            { name: 'Michael Heckmann', avgCr: 31.8, rounds: 2 },
+        ],
+    },
+};
+
 function normalizeClubName(name) {
-    return String(name || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+    return String(name || '')
+        .trim()
+        .toLowerCase()
+        .replace(/['’`]/g, '´')
+        .replace(/\\s+/g, ' ');
 }
 
 function getClubBaseName(name) {
@@ -3500,6 +3614,42 @@ function collectHistoricalClubProfiles() {
         if (fin.baseKey) {
             if (!byBase.has(fin.baseKey)) byBase.set(fin.baseKey, []);
             byBase.get(fin.baseKey).push(fin);
+        }
+    });
+
+    // Externe 2026-Archivprofile für neue 2027-Gegner einbinden (ohne bestehende Live-Daten zu überschreiben)
+    Object.entries(EXTERNAL_SCOUTING_2026).forEach(([rawKey, ext]) => {
+        const normKey = normalizeClubName(rawKey);
+        const extSeason = {
+            year: ext.year || '2026',
+            groupName: ext.groupName || '',
+            rank: ext.rank || '-',
+            points: ext.points ?? null,
+            avgCr: ext.avgCr ?? null,
+        };
+        if (!exactProfiles.has(normKey)) {
+            const fin = {
+                clubName: ext.clubName,
+                normKey,
+                baseKey: getClubBaseName(ext.clubName),
+                seasons: [extSeason],
+                latestSeason: extSeason,
+                avgCr: ext.avgCr ?? null,
+                avgHcp: ext.avgHcp ?? null,
+                hcpRounds: ext.hcpRounds || 0,
+                topPlayers: Array.isArray(ext.topPlayers) ? ext.topPlayers : [],
+            };
+            exactProfiles.set(normKey, fin);
+            if (fin.baseKey) {
+                if (!byBase.has(fin.baseKey)) byBase.set(fin.baseKey, []);
+                byBase.get(fin.baseKey).push(fin);
+            }
+        } else {
+            const existing = exactProfiles.get(normKey);
+            if (!existing.seasons.some(s => s.year === extSeason.year)) {
+                existing.seasons = [extSeason, ...existing.seasons].sort((a, b) => a.year.localeCompare(b.year));
+                existing.latestSeason = existing.seasons[existing.seasons.length - 1];
+            }
         }
     });
 
@@ -5041,7 +5191,7 @@ def generate_pwa_service_worker(output_dir: Path | str = ".") -> Path:
     sw_code = """// Service Worker für GC Mülheim AK 50 PWA
 // Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v12';
+const CACHE_NAME = 'gcmh-ak50-v13';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
