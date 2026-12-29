@@ -391,6 +391,8 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn('id="mainTabCalc"', html)
             self.assertIn('id="calcViewSection"', html)
             self.assertIn('id="calcResetBtn"', html)
+            self.assertIn('id="calcClinchSummary"', html)
+            self.assertIn('id="opponentScoutingSection"', html)
             self.assertIn('id="nextMatchdayBanner"', html)
             self.assertNotIn("onclick=", html)
             self.assertNotIn("onchange=", html)
@@ -405,6 +407,8 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("setYear", app_js)
             self.assertIn("setTeam", app_js)
             self.assertIn("openMatchdayModal", app_js)
+            self.assertIn("computeClinchAnalysis", app_js)
+            self.assertIn("buildOpponentScoutingList", app_js)
             self.assertIn("formatHole", app_js)
             self.assertIn("navigator.serviceWorker.register('./sw.js')", app_js)
 
