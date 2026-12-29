@@ -1180,8 +1180,8 @@ class GVNRWScraper:
     <link rel="stylesheet" href="styles.css">
     <!-- Externe Anwendungslogik & Event-Handler (ohne inline-scripts für strikte CSP) -->
     <script src="app.js" defer></script>
-    <!-- Umami Analytics (cookie-frei, async+defer & blocker-sicher – blockiert niemals app.js oder DOMContentLoaded) -->
-    <script async defer src="https://cloud.umami.is/script.js" data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"></script>
+    <!-- Umami Analytics (cookie-frei, async+defer, nur auf dirkono.github.io & blocker-sicher) -->
+    <script async defer src="https://cloud.umami.is/script.js" data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628" data-domains="dirkono.github.io"></script>
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-full font-sans antialiased pb-10">
 
@@ -1792,8 +1792,36 @@ function svgIcon(name, classes = 'w-3.5 h-3.5 shrink-0') {
 }
 
 // 2b. Blocker- & Offline-sicheres Umami Event-Tracking (ohne personenbezogene Daten)
+// Trackt ausschließlich auf dirkono.github.io und respektiert umami.disabled im localStorage
+const ALLOWED_TRACKING_HOST = 'dirkono.github.io';
+let pendingNoTrackToast = null;
+
+function handleNoTrackParam(params) {
+    try {
+        const raw = params.get('notrack');
+        if (raw === null) return;
+        const val = String(raw).trim().toLowerCase();
+        if (val === '1' || val === 'true') {
+            localStorage.setItem('umami.disabled', '1');
+            pendingNoTrackToast = 'Umami-Tracking für dieses Gerät deaktiviert';
+        } else if (val === '0' || val === 'false') {
+            localStorage.removeItem('umami.disabled');
+            pendingNoTrackToast = 'Umami-Tracking für dieses Gerät aktiviert';
+        }
+        if (window.history && typeof window.history.replaceState === 'function') {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('notrack');
+            window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        }
+    } catch (e) {
+        // Stilles Ignorieren bei gesperrtem localStorage / file://
+    }
+}
+
 function trackEvent(eventName, data) {
     try {
+        if (window.location?.hostname !== ALLOWED_TRACKING_HOST) return;
+        if (localStorage.getItem('umami.disabled') === '1') return;
         if (window.umami && typeof window.umami.track === 'function') {
             data ? window.umami.track(eventName, data) : window.umami.track(eventName);
         }
@@ -1833,6 +1861,7 @@ function sanitizeMvpScope(val, fallback = '2026') {
 }
 
 const urlParams = new URLSearchParams(window.location.search);
+handleNoTrackParam(urlParams);
 let currentYear = sanitizeYearParam(urlParams.get('year') || localStorage.getItem('gvnrw_year'), '2026');
 let currentTeam = sanitizeTeamParam(urlParams.get('team') || localStorage.getItem('gvnrw_team'), '1');
 let currentMainTab = 'liga';
@@ -4977,6 +5006,10 @@ function init() {
     setYear(currentYear, false);
     setTeam(currentTeam, false);
     renderView();
+    if (pendingNoTrackToast) {
+        showToast(pendingNoTrackToast, 'check');
+        pendingNoTrackToast = null;
+    }
 }
 
 if (document.readyState === 'loading') {
@@ -5217,7 +5250,7 @@ def generate_pwa_service_worker(output_dir: Path | str = ".") -> Path:
     sw_code = """// Service Worker für GC Mülheim AK 50 PWA
 // Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v14';
+const CACHE_NAME = 'gcmh-ak50-v15';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',

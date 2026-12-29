@@ -186,8 +186,36 @@ function svgIcon(name, classes = 'w-3.5 h-3.5 shrink-0') {
 }
 
 // 2b. Blocker- & Offline-sicheres Umami Event-Tracking (ohne personenbezogene Daten)
+// Trackt ausschließlich auf dirkono.github.io und respektiert umami.disabled im localStorage
+const ALLOWED_TRACKING_HOST = 'dirkono.github.io';
+let pendingNoTrackToast = null;
+
+function handleNoTrackParam(params) {
+    try {
+        const raw = params.get('notrack');
+        if (raw === null) return;
+        const val = String(raw).trim().toLowerCase();
+        if (val === '1' || val === 'true') {
+            localStorage.setItem('umami.disabled', '1');
+            pendingNoTrackToast = 'Umami-Tracking für dieses Gerät deaktiviert';
+        } else if (val === '0' || val === 'false') {
+            localStorage.removeItem('umami.disabled');
+            pendingNoTrackToast = 'Umami-Tracking für dieses Gerät aktiviert';
+        }
+        if (window.history && typeof window.history.replaceState === 'function') {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('notrack');
+            window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        }
+    } catch (e) {
+        // Stilles Ignorieren bei gesperrtem localStorage / file://
+    }
+}
+
 function trackEvent(eventName, data) {
     try {
+        if (window.location?.hostname !== ALLOWED_TRACKING_HOST) return;
+        if (localStorage.getItem('umami.disabled') === '1') return;
         if (window.umami && typeof window.umami.track === 'function') {
             data ? window.umami.track(eventName, data) : window.umami.track(eventName);
         }
@@ -227,6 +255,7 @@ function sanitizeMvpScope(val, fallback = '2026') {
 }
 
 const urlParams = new URLSearchParams(window.location.search);
+handleNoTrackParam(urlParams);
 let currentYear = sanitizeYearParam(urlParams.get('year') || localStorage.getItem('gvnrw_year'), '2026');
 let currentTeam = sanitizeTeamParam(urlParams.get('team') || localStorage.getItem('gvnrw_team'), '1');
 let currentMainTab = 'liga';
@@ -3371,6 +3400,10 @@ function init() {
     setYear(currentYear, false);
     setTeam(currentTeam, false);
     renderView();
+    if (pendingNoTrackToast) {
+        showToast(pendingNoTrackToast, 'check');
+        pendingNoTrackToast = null;
+    }
 }
 
 if (document.readyState === 'loading') {

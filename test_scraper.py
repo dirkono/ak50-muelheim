@@ -377,6 +377,7 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("style-src 'self';", html)
             self.assertIn("https://cloud.umami.is/script.js", html)
             self.assertIn('data-website-id="6613eab4-a2b8-456c-9894-f7b86d040628"', html)
+            self.assertIn('data-domains="dirkono.github.io"', html)
             self.assertIn("connect-src 'self' https://cloud.umami.is", html)
             self.assertIn("form-action 'self'", html)
             self.assertIn("default-src 'self'", html)
@@ -409,6 +410,7 @@ class TestGVNRWScraper(unittest.TestCase):
             self.assertIn("openMatchdayModal", app_js)
             self.assertIn("computeClinchAnalysis", app_js)
             self.assertIn("buildOpponentScoutingList", app_js)
+            self.assertIn("umami.disabled", app_js)
             self.assertIn("formatHole", app_js)
             self.assertIn("navigator.serviceWorker.register('./sw.js')", app_js)
 
