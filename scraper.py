@@ -1563,10 +1563,14 @@ class GVNRWScraper:
             </div>
         </div>
 
-        <footer class="text-center text-xs text-slate-400 dark:text-slate-500 mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-800">
-            <div>Datenquelle: Golfverband NRW (GV NRW) &bull; Mobil-optimierte Ansicht</div>
-            <div class="mt-1">
-                Entwickelt von <a href="https://kono-it.de" target="_blank" rel="noopener noreferrer" class="underline font-medium text-blue-600 hover:text-blue-700 dark:text-sky-400 transition-colors">kono-it.de</a>
+        <footer class="text-center text-[11px] leading-relaxed text-slate-400 dark:text-slate-500 mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-800 space-y-1">
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5">
+                <span>Datenquelle: Golfverband NRW (GV NRW)</span>
+                <span class="hidden sm:inline" aria-hidden="true">&middot;</span>
+                <span>Mobil-optimierte Ansicht</span>
+            </div>
+            <div>
+                Entwickelt von <a href="https://kono-it.de" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 font-medium text-blue-700 hover:text-blue-800 dark:text-sky-400 dark:hover:text-sky-300 transition-colors">kono-it.de</a>
             </div>
         </footer>
 
@@ -5253,7 +5257,7 @@ def generate_pwa_service_worker(output_dir: Path | str = ".") -> Path:
     sw_code = """// Service Worker für GC Mülheim AK 50 PWA
 // Strategie: Network-First (nur Same-Origin, immer frische Daten, Cache als Offline-Fallback)
 
-const CACHE_NAME = 'gcmh-ak50-v15';
+const CACHE_NAME = 'gcmh-ak50-v16';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
