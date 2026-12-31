@@ -1564,7 +1564,10 @@ class GVNRWScraper:
         </div>
 
         <footer class="text-center text-xs text-slate-400 dark:text-slate-500 mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-800">
-            Datenquelle: Golfverband NRW (GV NRW) &bull; Mobil-optimierte Ansicht
+            <div>Datenquelle: Golfverband NRW (GV NRW) &bull; Mobil-optimierte Ansicht</div>
+            <div class="mt-1">
+                Entwickelt von <a href="https://kono-it.de" target="_blank" rel="noopener noreferrer" class="underline font-medium text-blue-600 hover:text-blue-700 dark:text-sky-400 transition-colors">kono-it.de</a>
+            </div>
         </footer>
 
     </div>
